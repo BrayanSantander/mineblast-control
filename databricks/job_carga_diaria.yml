@@ -1,0 +1,20 @@
+# Databricks Asset Bundle: job diario de ingesta (despliegue: databricks bundle deploy)
+# Requiere la CLI de Databricks autenticada en el espacio de trabajo del proyecto.
+bundle:
+  name: mineblast-ingesta
+resources:
+  jobs:
+    ingesta_diaria_mineblast:
+      name: "MineBlast · ingesta diaria de archivos"
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: "America/Santiago"
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: ingesta_archivos
+          max_retries: 2
+          sql_task:
+            warehouse_id: "84ac3b16f41a8b1f"
+            file:
+              path: ./02_ingesta_archivos.sql
+              source: WORKSPACE

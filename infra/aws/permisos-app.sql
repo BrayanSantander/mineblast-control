@@ -1,0 +1,26 @@
+-- MineBlast Control — usuario de la aplicación con MÍNIMO PRIVILEGIO en Amazon RDS for PostgreSQL.
+-- Ejecutar conectado como el usuario maestro de RDS, DESPUÉS de crear el esquema
+-- (npm run db:migrar o npm run db:esquema con la cadena del usuario maestro).
+-- Luego la aplicación se configura con DATABASE_URL de mineblast_app y MINEBLAST_OMITIR_DDL=1.
+
+-- 1. Usuario de la aplicación (reemplace la clave; guárdela solo en AWS Secrets Manager).
+CREATE ROLE mineblast_app LOGIN PASSWORD 'REEMPLAZAR-POR-CLAVE-LARGA-Y-ALEATORIA';
+
+-- 2. Puede conectarse y usar el esquema, pero no crear ni alterar objetos.
+GRANT CONNECT ON DATABASE mineblast TO mineblast_app;
+GRANT USAGE ON SCHEMA public TO mineblast_app;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+
+-- 3. Lectura y escritura de filas en las tablas operacionales.
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO mineblast_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO mineblast_app;
+
+-- 4. Auditoría de solo adición también por permisos (además de los disparadores).
+REVOKE UPDATE, DELETE, TRUNCATE ON auditoria FROM mineblast_app;
+
+-- La cabeza de la cadena de sellos solo la escribe el disparador (SECURITY DEFINER).
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON auditoria_cadena FROM mineblast_app;
+
+-- 5. Comprobación: debe devolver solo SELECT e INSERT para auditoria.
+SELECT privilege_type FROM information_schema.role_table_grants
+ WHERE grantee = 'mineblast_app' AND table_name = 'auditoria';

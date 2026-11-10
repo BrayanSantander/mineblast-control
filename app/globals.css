@@ -1,0 +1,800 @@
+@import "tailwindcss";
+
+/*
+ * MineBlast Control · sistema de diseño
+ *
+ * Paleta: azul marino profundo como identidad, gris mineral frío como
+ * fondo y latón como acento escaso (marca, elemento activo del menú,
+ * campos obligatorios). Los colores de estado son sobrios y siempre van
+ * acompañados de ícono y texto, nunca solo de color.
+ */
+
+/*
+ * Tema oscuro corporativo de MineBlast Control.
+ *
+ * Grafito profundo como base, superficies elevadas en gris carbón y
+ * naranja de la marca como acento (acciones principales, elemento
+ * activo, series de gráficos). Los estados siempre llevan ícono y
+ * texto además del color.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Superficies */
+  --canvas: #0e1217;
+  --surface: #161b22;
+  --sunken: #11161c;
+  --raised: #1c222b;
+  --line: #252c35;
+  --line-strong: #343c47;
+
+  /* Texto */
+  --ink: #f1f3f5;
+  --ink-2: #c5ccd5;
+  --muted: #95a0ad;
+  --faint: #6c7785;
+
+  /* Identidad (naranja MineBlast) */
+  --brand: #f26b12;
+  --brand-hover: #ff7d24;
+  --brand-soft: rgba(242, 107, 18, 0.14);
+  --brass: #f47a1f;
+  --brass-ink: #ffb27a;
+  --brass-soft: rgba(244, 122, 31, 0.14);
+
+  /* Barra lateral */
+  --nav: #0b0e13;
+  --nav-hover: #151a21;
+  --nav-active: rgba(242, 107, 18, 0.13);
+  --nav-line: #1d232b;
+  --nav-text: #c3cad3;
+  --nav-muted: #7b8592;
+
+  /* Estados */
+  --ok: #3ccf7a;
+  --ok-soft: rgba(60, 207, 122, 0.13);
+  --warn: #f5b041;
+  --warn-soft: rgba(245, 176, 65, 0.14);
+  --danger: #f2665c;
+  --danger-soft: rgba(242, 102, 92, 0.14);
+  --info: #6cb2f5;
+  --info-soft: rgba(108, 178, 245, 0.13);
+
+  /* Gráficos */
+  --series-1: #f47a1f;
+  --series-2: #8fa1b5;
+  --grid: #232a33;
+
+  --focus: rgba(244, 122, 31, 0.32);
+}
+
+/*
+ * Hoja clara: se usa en la vista del reporte que se exporta a PDF, para
+ * que el documento impreso conserve fondo blanco y buen contraste.
+ */
+.tema-claro {
+  color-scheme: light;
+  --canvas: #eef1f4;
+  --surface: #ffffff;
+  --sunken: #f6f8fa;
+  --raised: #ffffff;
+  --line: #e1e6eb;
+  --line-strong: #cbd3db;
+  --ink: #101c2b;
+  --ink-2: #3d4b5c;
+  --muted: #5c6b7e;
+  --faint: #8b98a7;
+  --brand: #d65a0a;
+  --brand-hover: #b84c06;
+  --brand-soft: #fdeee3;
+  --brass: #d65a0a;
+  --brass-ink: #8a3a05;
+  --brass-soft: #fdeee3;
+  --ok: #2a6f4e;
+  --ok-soft: #e3f0e9;
+  --warn: #94590b;
+  --warn-soft: #faefdb;
+  --danger: #a63428;
+  --danger-soft: #f7e4e1;
+  --info: #285a87;
+  --info-soft: #e3edf6;
+  --series-1: #e0661a;
+  --series-2: #5c6b7e;
+  --grid: #e6eaee;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-brass: var(--brass);
+  --color-brass-ink: var(--brass-ink);
+  --color-brass-soft: var(--brass-soft);
+
+  --color-nav: var(--nav);
+  --color-nav-hover: var(--nav-hover);
+  --color-nav-active: var(--nav-active);
+  --color-nav-line: var(--nav-line);
+  --color-nav-text: var(--nav-text);
+  --color-nav-muted: var(--nav-muted);
+
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --color-background: var(--canvas);
+  --color-foreground: var(--ink);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family:
+      var(--font-geist-sans),
+      system-ui,
+      -apple-system,
+      "Segoe UI",
+      sans-serif;
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: inherit;
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--series-1);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Cifras: siempre tabulares para que las columnas se alineen */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ============================= */
+  /* SCROLLBAR */
+  /* ============================= */
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 999px;
+    border: 3px solid var(--canvas);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--faint);
+  }
+
+  /* ============================= */
+  /* PÁGINA */
+  /* ============================= */
+
+  .page {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 32px 32px 56px;
+  }
+
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-bottom: 28px;
+  }
+
+  .page-title {
+    margin: 0;
+    font-size: 1.75rem;
+    line-height: 1.15;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+
+  .page-subtitle {
+    margin: 6px 0 0;
+    max-width: 68ch;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .section-title {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  /* ============================= */
+  /* PANELES */
+  /* ============================= */
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .panel-title {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  .panel-subtitle {
+    margin: 3px 0 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  /*
+   * Grilla de indicadores: una sola superficie dividida por líneas finas,
+   * en vez de muchas tarjetas sueltas.
+   */
+  .metric-grid {
+    display: grid;
+    gap: 1px;
+    overflow: hidden;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .metric-grid > * {
+    background: var(--surface);
+  }
+
+  .metric {
+    padding: 18px 20px 20px;
+  }
+
+  .metric-label {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .metric-value {
+    margin: 10px 0 0;
+    font-size: clamp(1.3rem, 1rem + 0.9vw, 1.6rem);
+    line-height: 1.1;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric-note {
+    margin: 8px 0 0;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  /* ============================= */
+  /* BOTONES */
+  /* ============================= */
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: 0.875rem;
+    font-weight: 550;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #ff8a33, var(--brand));
+    color: #ffffff;
+    box-shadow: 0 8px 20px -10px rgba(242, 107, 18, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  .tema-claro .btn-primary {
+    background: var(--brand);
+    box-shadow: none;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ff9a4d, var(--brand-hover));
+  }
+
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--sunken);
+    border-color: var(--faint);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink-2);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--sunken);
+    color: var(--ink);
+  }
+
+  .btn-sm {
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 7px;
+    font-size: 0.8rem;
+  }
+
+  .btn-lg {
+    min-height: 44px;
+    padding: 0 20px;
+  }
+
+  /* ============================= */
+  /* FORMULARIOS */
+  /* ============================= */
+
+  .field-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.8rem;
+    font-weight: 550;
+    color: var(--ink-2);
+  }
+
+  .field-required {
+    margin-left: 3px;
+    color: var(--brass);
+  }
+
+  .field,
+  .mine-input,
+  .mine-select {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    background: var(--sunken);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    font-size: 0.875rem;
+    outline: none;
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+
+  textarea.field,
+  textarea.mine-input {
+    min-height: 88px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+
+  .field::placeholder,
+  .mine-input::placeholder {
+    color: var(--faint);
+  }
+
+  .field:hover:not(:disabled),
+  .mine-input:hover:not(:disabled),
+  .mine-select:hover:not(:disabled) {
+    border-color: var(--faint);
+  }
+
+  .field:focus,
+  .mine-input:focus,
+  .mine-select:focus {
+    border-color: var(--series-1);
+    box-shadow: 0 0 0 3px var(--focus);
+  }
+
+  .field:disabled,
+  .mine-input:disabled,
+  .mine-select:disabled {
+    cursor: not-allowed;
+    background: var(--sunken);
+    color: var(--muted);
+  }
+
+  select.field,
+  select.mine-input,
+  .mine-select {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2395a0ad' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px;
+  }
+
+  select option {
+    background: var(--raised);
+    color: var(--ink);
+  }
+
+  input[type="date"],
+  select {
+    color-scheme: dark;
+  }
+
+  /* ============================= */
+  /* TABLAS */
+  /* ============================= */
+
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    text-align: left;
+  }
+
+  .table thead th {
+    padding: 11px 20px;
+    background: var(--sunken);
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+
+  .table tbody td {
+    padding: 14px 20px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink-2);
+    vertical-align: middle;
+  }
+
+  .table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .table tbody tr {
+    transition: background-color 120ms ease;
+  }
+
+  .table tbody tr:hover {
+    background: color-mix(in srgb, var(--ink) 3%, transparent);
+  }
+
+  .table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .table .code {
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 0.82rem;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .table-empty {
+    padding: 48px 20px !important;
+    text-align: center;
+    color: var(--muted) !important;
+  }
+
+  /* ============================= */
+  /* ESTADOS */
+  /* ============================= */
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px 3px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 550;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .badge-ok {
+    background: var(--ok-soft);
+    color: var(--ok);
+  }
+
+  .badge-warn {
+    background: var(--warn-soft);
+    color: var(--warn);
+  }
+
+  .badge-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  .badge-info {
+    background: var(--info-soft);
+    color: var(--info);
+  }
+
+  .badge-neutral {
+    background: var(--sunken);
+    color: var(--ink-2);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
+  .notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .notice-ok {
+    background: var(--ok-soft);
+    border-color: color-mix(in srgb, var(--ok) 22%, transparent);
+    color: var(--ok);
+  }
+
+  .notice-warn {
+    background: var(--warn-soft);
+    border-color: color-mix(in srgb, var(--warn) 22%, transparent);
+    color: var(--warn);
+  }
+
+  .notice-danger {
+    background: var(--danger-soft);
+    border-color: color-mix(in srgb, var(--danger) 22%, transparent);
+    color: var(--danger);
+  }
+
+  .notice-info {
+    background: var(--info-soft);
+    border-color: color-mix(in srgb, var(--info) 22%, transparent);
+    color: var(--info);
+  }
+
+  /* ============================= */
+  /* ACCESO */
+  /* ============================= */
+
+  /* Pantalla de acceso: paisaje de faena al atardecer. */
+  /* Fotografía de faena en el panel izquierdo del acceso */
+  .login-foto {
+    background-color: #0b0e13;
+    background-image:
+      linear-gradient(180deg, rgba(8, 10, 14, 0.55) 0%, rgba(8, 10, 14, 0) 28%, rgba(8, 10, 14, 0.25) 52%, rgba(8, 10, 14, 0.92) 100%),
+      linear-gradient(90deg, rgba(8, 10, 14, 0) 70%, rgba(8, 10, 14, 0.55) 100%),
+      url("/marca/login-mina.jpg");
+    background-size: cover, cover, cover;
+    background-position: center, center, center 35%;
+  }
+
+  .login-escena {
+    background-color: #0b0e13;
+    background-image:
+      linear-gradient(90deg, rgba(11, 14, 19, 0) 40%, rgba(11, 14, 19, 0.85) 62%, #0b0e13 78%),
+      url("/marca/paisaje-mina.svg");
+    background-size: cover, cover;
+    background-position: center, left center;
+  }
+
+  @media (max-width: 1023px) {
+    .login-escena {
+      background-image:
+        linear-gradient(180deg, rgba(11, 14, 19, 0.35), #0b0e13 70%),
+        url("/marca/paisaje-mina.svg");
+    }
+  }
+
+  .vidrio {
+    background: rgba(22, 27, 34, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+  }
+
+  /* Encabezado de página con el paisaje de faena. */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background-color: var(--surface);
+    background-image:
+      linear-gradient(90deg, var(--surface) 30%, rgba(22, 27, 34, 0.55) 60%, rgba(22, 27, 34, 0.15)),
+      url("/marca/paisaje-mina.svg");
+    background-size: cover, cover;
+    background-position: center, right 60%;
+  }
+
+  .lema {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    line-height: 1.9;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+
+  /* Ícono circular de las tarjetas de indicadores. */
+  .kpi-icono {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brass);
+    box-shadow: inset 0 0 0 1px rgba(244, 122, 31, 0.22);
+  }
+
+  .tarjeta {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    transition: border-color 150ms ease;
+  }
+
+  .tarjeta:hover {
+    border-color: var(--line-strong);
+  }
+
+  /* ============================= */
+  /* BARRA SUPERIOR */
+  /* ============================= */
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 56px;
+    padding: 0 32px;
+    background: color-mix(in srgb, var(--canvas) 88%, transparent);
+    backdrop-filter: saturate(140%) blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+
+  /* ============================= */
+  /* RESPONSIVE */
+  /* ============================= */
+
+  @media (max-width: 768px) {
+    .page {
+      padding: 20px 16px 40px;
+    }
+
+    .page-title {
+      font-size: 1.45rem;
+    }
+
+    .table thead th,
+    .table tbody td {
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+  }
+}

@@ -1,0 +1,35 @@
+# Integración continua: cada cambio debe compilar, pasar las pruebas y no
+# introducir dependencias con vulnerabilidades altas ni secretos en el código.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tipos (TypeScript estricto)
+        run: npx tsc --noEmit
+      - name: Pruebas unitarias
+        run: npm run prueba:unitarias
+      - name: Compilación de producción
+        run: npm run build
+      - name: Dependencias sin vulnerabilidades altas o críticas
+        run: npm audit --omit=dev --audit-level=high
+      - name: Búsqueda de secretos en el historial
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
