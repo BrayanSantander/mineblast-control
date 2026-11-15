@@ -2,9 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { requerirPermiso } from "@/lib/autorizacion";
 import { queryDatabricks } from "@/lib/databricks";
 
-function sqlTexto(valor: string) {
-  return `'${valor.replace(/'/g, "''")}'`;
-}
 
 export async function GET(request: NextRequest) {
   const { respuesta: denegado } = await requerirPermiso(request, "VER_DASHBOARD");
@@ -67,22 +64,22 @@ export async function GET(request: NextRequest) {
       .join(" AND ");
 
     const filtroSector = sector
-      ? `AND UPPER(TRIM(ds.sector)) = UPPER(TRIM(${sqlTexto(
-          sector
-        )}))`
+      ? `AND UPPER(TRIM(ds.sector)) = UPPER(TRIM(:sector))`
       : "";
 
     const filtroLabor = labor
-      ? `AND UPPER(TRIM(dl.labor)) = UPPER(TRIM(${sqlTexto(
-          labor
-        )}))`
+      ? `AND UPPER(TRIM(dl.labor)) = UPPER(TRIM(:labor))`
       : "";
 
     const filtroTurno = turno
-      ? `AND UPPER(TRIM(dt.turno)) = UPPER(TRIM(${sqlTexto(
-          turno
-        )}))`
+      ? `AND UPPER(TRIM(dt.turno)) = UPPER(TRIM(:turno))`
       : "";
+
+    // D18: los filtros de texto viajan como parámetros con nombre, no concatenados.
+    const parametros: Record<string, string> = {};
+    if (sector) parametros.sector = sector;
+    if (labor) parametros.labor = labor;
+    if (turno) parametros.turno = turno;
 
     const resumen = await queryDatabricks(`
       WITH avance AS (
@@ -194,7 +191,7 @@ export async function GET(request: NextRequest) {
       FROM avance
       CROSS JOIN produccion
       CROSS JOIN consumo
-    `);
+    `, parametros);
 
     const economico = await queryDatabricks(`
       SELECT
@@ -224,7 +221,7 @@ export async function GET(request: NextRequest) {
       ${filtroSector}
       ${filtroLabor}
       ${filtroTurno}
-    `);
+    `, parametros);
 
     const equivalente = await queryDatabricks(`
       SELECT
@@ -254,7 +251,7 @@ export async function GET(request: NextRequest) {
       ${filtroSector}
       ${filtroLabor}
       ${filtroTurno}
-    `);
+    `, parametros);
 
     const explosivos = await queryDatabricks(`
       SELECT
@@ -289,7 +286,7 @@ export async function GET(request: NextRequest) {
       GROUP BY de.explosivo
 
       ORDER BY cantidad_total DESC
-    `);
+    `, parametros);
 
     const mensual = await queryDatabricks(`
       SELECT
@@ -332,7 +329,7 @@ export async function GET(request: NextRequest) {
         df.mes
 
       ORDER BY df.numero_mes
-    `);
+    `, parametros);
 
     const resumenBase =
       (resumen[0] ?? {}) as any;

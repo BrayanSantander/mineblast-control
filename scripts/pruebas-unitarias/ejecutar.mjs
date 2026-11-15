@@ -2,7 +2,9 @@
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import path from "node:path"; import fs from "node:fs"; import os from "node:os";
-const aqui = path.dirname(new URL(import.meta.url).pathname);
+import { fileURLToPath } from "node:url";
+// D16: fileURLToPath convierte bien rutas de Windows (C:\\...) y con espacios o tildes.
+const aqui = path.dirname(fileURLToPath(import.meta.url));
 const req = createRequire(path.join(aqui, "..", "..", "package.json"));
 const { build } = req(process.env.ESBUILD_PATH || "esbuild");
 const salida = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mb-unit-")), "unitarias.test.cjs");

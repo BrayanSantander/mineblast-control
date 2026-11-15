@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requerirPermiso } from "@/lib/autorizacion";
 import { randomUUID } from "crypto";
+
+import { requerirPermiso } from "@/lib/autorizacion";
+import { idTipoMovimiento } from "@/lib/catalogo";
 import db from "@/lib/database";
 import { detalleError } from "@/lib/errores";
+import { ErrorNegocio, SQL_CONCILIACIONES, auditar, encolar, fijarSaldo, saldoLote } from "@/lib/operacion";
 import { problemaEnEntrada } from "@/lib/validacion";
 
 type Conciliacion = {
@@ -11,24 +14,21 @@ type Conciliacion = {
   fecha: string;
   explosivo: string;
   lote: string;
-  unidad: string | null;
+  unidad: string;
   stock_sistema: number;
   stock_fisico: number;
   diferencia: number;
   responsable: string | null;
-  observacion: string | null;
   estado: string;
   ajuste_generado: number;
 };
 
-type Inventario = {
-  id: number;
-  explosivo: string;
-  lote: string;
-  unidad: string | null;
-  stock_actual: number;
-};
-
+/*
+ * Ajuste de inventario a partir de una conciliación con diferencia.
+ * El movimiento AJUSTE_ENTRADA/AJUSTE_SALIDA queda ligado a la conciliación
+ * (conciliacion_id UNIQUE: un ajuste por conciliación) y la conciliación
+ * guarda quién lo autorizó (autoriza_id).
+ */
 export async function POST(request: NextRequest) {
   const { usuario: sesion, respuesta: denegado } = await requerirPermiso(request, "GENERAR_AJUSTE");
   if (denegado) return denegado;
@@ -40,347 +40,96 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: problemaEntrada, codigo: "ENTRADA_INVALIDA" }, { status: 400 });
     }
 
-    const conciliacionId = Number(
-      body.conciliacion_id
-    );
-
-    if (
-      !Number.isInteger(conciliacionId) ||
-      conciliacionId <= 0
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Debes indicar una conciliación válida.",
-        },
-        {
-          status: 400,
-        }
-      );
+    const conciliacionId = Number(body.conciliacion_id);
+    if (!Number.isInteger(conciliacionId) || conciliacionId <= 0) {
+      return NextResponse.json({ error: "Debes indicar una conciliación válida." }, { status: 400 });
     }
 
-    const conciliacion = (await db.uno(`
-        SELECT
-          id,
-          registro_uuid,
-          fecha,
-          explosivo,
-          lote,
-          unidad,
-          stock_sistema,
-          stock_fisico,
-          diferencia,
-          responsable,
-          observacion,
-          estado,
-          ajuste_generado
-        FROM conciliaciones
-        WHERE id = ?
-      `, conciliacionId)) as
-      | Conciliacion
-      | undefined;
-
-    if (!conciliacion) {
-      return NextResponse.json(
-        {
-          error:
-            "La conciliación no existe.",
-        },
-        {
-          status: 404,
-        }
+    const resultado = await db.transaccion(async () => {
+      const c = await db.uno<Conciliacion & { lote_id: number }>(
+        `SELECT q.*, cc.lote_id FROM (${SQL_CONCILIACIONES}) q JOIN conciliacion cc ON cc.id = q.id WHERE q.id = ?`,
+        conciliacionId
       );
-    }
+      if (!c) throw new ErrorNegocio(404, "La conciliación no existe.");
+      if (Number(c.ajuste_generado) === 1) throw new ErrorNegocio(409, "Esta conciliación ya tiene un ajuste generado.", "AJUSTE_DUPLICADO");
 
-    if (
-      Number(conciliacion.ajuste_generado) === 1
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Esta conciliación ya tiene un ajuste generado.",
-        },
-        {
-          status: 409,
-        }
-      );
-    }
+      const diferencia = Number(c.diferencia);
+      if (diferencia === 0) throw new ErrorNegocio(400, "La conciliación no presenta diferencias y no requiere ajuste.");
 
-    const diferencia = Number(
-      conciliacion.diferencia
-    );
-
-    if (diferencia === 0) {
-      return NextResponse.json(
-        {
-          error:
-            "La conciliación no presenta diferencias y no requiere ajuste.",
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    const inventario = (await db.uno(`
-        SELECT
-          id,
-          explosivo,
-          lote,
-          unidad,
-          stock_actual
-        FROM inventario
-        WHERE explosivo = ?
-          AND lote = ?
-        LIMIT 1
-      `, conciliacion.explosivo,
-        conciliacion.lote)) as
-      | Inventario
-      | undefined;
-
-    if (!inventario) {
-      return NextResponse.json(
-        {
-          error:
-            "El producto y lote ya no existen en inventario.",
-        },
-        {
-          status: 404,
-        }
-      );
-    }
-
-    /*
-     * Protección importante:
-     * comprobamos que el stock no haya cambiado
-     * después de realizar la conciliación.
-     */
-    const stockActual = Number(
-      inventario.stock_actual
-    );
-
-    const stockConciliado = Number(
-      conciliacion.stock_sistema
-    );
-
-    if (stockActual !== stockConciliado) {
-      return NextResponse.json(
-        {
-          error:
-            "El inventario cambió después de realizar la conciliación.",
-
-          detalle:
-            `La conciliación se realizó con ${stockConciliado} ${conciliacion.unidad ?? ""}, pero actualmente existen ${stockActual} ${inventario.unidad ?? ""}. Debes realizar una nueva conciliación.`,
-        },
-        {
-          status: 409,
-        }
-      );
-    }
-
-    const tipoMovimiento =
-      diferencia > 0
-        ? "AJUSTE_ENTRADA"
-        : "AJUSTE_SALIDA";
-
-    const cantidadAjuste =
-      Math.abs(diferencia);
-
-    const nuevoStock = Number(
-      conciliacion.stock_fisico
-    );
-
-    const ejecutarAjuste =
-      () => db.transaccion(async () => {
-        /*
-         * Marca la conciliación como ajustada solo si aún no lo estaba: si dos
-         * personas aprueban el mismo ajuste a la vez, la segunda no genera nada.
-         */
-        const marca = await db.ejecutar(
-          `UPDATE conciliaciones SET ajuste_generado = 1 WHERE id = ? AND ajuste_generado = 0`,
-          conciliacion.id
+      // Si el stock cambió desde el conteo, el ajuste ya no corresponde.
+      const stockActual = await saldoLote(c.lote_id);
+      if (stockActual === null) throw new ErrorNegocio(404, "El producto y lote ya no existen en inventario.");
+      const stockConciliado = Number(c.stock_sistema);
+      if (stockActual !== stockConciliado) {
+        throw new ErrorNegocio(
+          409,
+          "El inventario cambió después de realizar la conciliación.",
+          `La conciliación se realizó con ${stockConciliado} ${c.unidad}, pero actualmente existen ${stockActual} ${c.unidad}. Debes realizar una nueva conciliación.`
         );
-        if (marca.cambios === 0) {
-          throw new Error("AJUSTE_DUPLICADO");
-        }
+      }
 
-        const movimientoUuid =
-          randomUUID();
+      // Solo la primera aprobación marca la conciliación; una segunda simultánea no genera nada.
+      const marca = await db.ejecutar(
+        `UPDATE conciliacion SET ajuste_generado = 1, estado = 'AJUSTADA', autoriza_id = ?, sincronizado = 0, fecha_sincronizacion = NULL
+          WHERE id = ? AND ajuste_generado = 0`,
+        sesion.id,
+        c.id
+      );
+      if (marca.cambios === 0) throw new ErrorNegocio(409, "Esta conciliación ya tiene un ajuste generado.", "AJUSTE_DUPLICADO");
 
-        /*
-         * Crear movimiento de inventario.
-         */
-        const movimiento = (await db.insertar(`
-            INSERT INTO movimientos_inventario (
-              registro_uuid,
-              fecha,
-              tipo_movimiento,
-              explosivo,
-              cantidad,
-              unidad,
-              lote,
-              vale_id,
-              observacion,
-              proveedor,
-              documento_referencia,
-              responsable,
-              fuente_origen,
-              sincronizado
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `, movimientoUuid,
-            conciliacion.fecha,
-            tipoMovimiento,
-            conciliacion.explosivo,
-            cantidadAjuste,
-            conciliacion.unidad,
-            conciliacion.lote,
-            null,
-            `Ajuste generado por conciliación de inventario #${conciliacion.id}`,
-            null,
-            `CONCILIACION-${conciliacion.id}`,
-            body.responsable ||
-              conciliacion.responsable ||
-              "USUARIO_PRUEBA",
-            "MINEBLAST_APP",
-            0));
+      const tipoMovimiento = diferencia > 0 ? "AJUSTE_ENTRADA" : "AJUSTE_SALIDA";
+      const cantidadAjuste = Math.abs(diferencia);
+      const nuevoStock = Number(c.stock_fisico);
+      const movimientoUuid = randomUUID();
 
-        const movimientoId = Number(
-          movimiento
-        );
-
-        /*
-         * Actualizar stock al valor físico contado.
-         */
-        (await db.ejecutar(`
-          UPDATE inventario
-          SET
-            stock_actual = ?,
-            actualizado_en =
-              CURRENT_TIMESTAMP
-          WHERE id = ?
-        `, nuevoStock,
-          inventario.id));
-
-        /*
-         * Cola de sincronización del movimiento.
-         */
-        (await db.ejecutar(`
-          INSERT INTO sincronizacion (
-            entidad,
-            registro_id,
-            registro_uuid,
-            operacion,
-            estado
-          )
-          VALUES (?, ?, ?, ?, ?)
-        `, "MOVIMIENTO_INVENTARIO",
-          movimientoId,
-          movimientoUuid,
-          "INSERT",
-          "PENDIENTE"));
-
-        /*
-         * Actualizar conciliación.
-         */
-        (await db.ejecutar(`
-          UPDATE conciliaciones
-          SET
-            ajuste_generado = 1,
-            estado = 'AJUSTADA',
-            sincronizado = 0,
-            fecha_sincronizacion = NULL
-          WHERE id = ?
-        `, conciliacion.id));
-
-        /*
-         * Auditoría.
-         */
-        (await db.ejecutar(`
-          INSERT INTO auditoria (
-            registro_uuid,
-            usuario,
-            accion,
-            entidad,
-            registro_id,
-            detalle
-          )
-          VALUES (?, ?, ?, ?, ?, ?)
-        `, randomUUID(),
-          sesion.usuario,
-          "AJUSTE_CONCILIACION",
-          "CONCILIACION",
-          conciliacion.id,
-          `${tipoMovimiento}: ${cantidadAjuste} ${conciliacion.unidad ?? ""} de ${conciliacion.explosivo}, lote ${conciliacion.lote}. Stock anterior ${stockActual}, nuevo stock ${nuevoStock}.`));
-
-        return {
-          movimientoId,
-          movimientoUuid,
-        };
-      });
-
-    const resultado =
-      await ejecutarAjuste();
+      const movimientoId = await db.insertar(
+        `INSERT INTO movimiento_inventario (registro_uuid, fecha, tipo_movimiento_id, lote_id, cantidad, conciliacion_id, usuario_id,
+                                            responsable, observacion, documento_referencia, fuente_origen, sincronizado)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'MINEBLAST_APP', 0)`,
+        movimientoUuid,
+        c.fecha,
+        idTipoMovimiento(tipoMovimiento),
+        c.lote_id,
+        cantidadAjuste,
+        c.id,
+        sesion.id,
+        body.responsable || sesion.nombre,
+        `Ajuste generado por conciliación de inventario #${c.id}`,
+        `CONCILIACION-${c.id}`
+      );
+      await fijarSaldo(c.lote_id, nuevoStock);
+      await encolar("MOVIMIENTO_INVENTARIO", movimientoId, movimientoUuid);
+      await encolar("CONCILIACION", c.id, c.registro_uuid);
+      await auditar(
+        sesion.usuario,
+        "AJUSTE_CONCILIACION",
+        "CONCILIACION",
+        c.id,
+        `${tipoMovimiento}: ${cantidadAjuste} ${c.unidad} de ${c.explosivo}, lote ${c.lote}. Stock anterior ${stockActual}, nuevo stock ${nuevoStock}.`
+      );
+      return { c, movimientoId, movimientoUuid, tipoMovimiento, cantidadAjuste, stockActual, nuevoStock };
+    });
 
     return NextResponse.json(
       {
-        mensaje:
-          "Ajuste de inventario generado correctamente.",
-
-        conciliacion_id:
-          conciliacion.id,
-
-        movimiento_id:
-          resultado.movimientoId,
-
-        movimiento_uuid:
-          resultado.movimientoUuid,
-
-        tipo_movimiento:
-          tipoMovimiento,
-
-        cantidad_ajuste:
-          cantidadAjuste,
-
-        stock_anterior:
-          stockActual,
-
-        stock_actual:
-          nuevoStock,
-
-        estado:
-          "AJUSTADA",
-
-        sincronizacion:
-          "PENDIENTE",
+        mensaje: "Ajuste de inventario generado correctamente.",
+        conciliacion_id: resultado.c.id,
+        movimiento_id: resultado.movimientoId,
+        movimiento_uuid: resultado.movimientoUuid,
+        tipo_movimiento: resultado.tipoMovimiento,
+        cantidad_ajuste: resultado.cantidadAjuste,
+        stock_anterior: resultado.stockActual,
+        stock_actual: resultado.nuevoStock,
+        estado: "AJUSTADA",
+        sincronizacion: "PENDIENTE",
       },
-      {
-        status: 201,
-      }
+      { status: 201 }
     );
-  } catch (error: any) {
-    console.error(
-      "Error generando ajuste de conciliación:",
-      error
-    );
-
-    if (error?.message === "AJUSTE_DUPLICADO") {
-      return NextResponse.json(
-        { error: "Esta conciliación ya tiene un ajuste generado." },
-        { status: 409 }
-      );
+  } catch (error: unknown) {
+    if (error instanceof ErrorNegocio) {
+      return NextResponse.json({ error: error.message, detalle: error.detalle, codigo: error.detalle === "AJUSTE_DUPLICADO" ? "AJUSTE_DUPLICADO" : undefined }, { status: error.estado });
     }
-
-    return NextResponse.json(
-      {
-        error:
-          "No fue posible generar el ajuste.",
-
-        detalle: detalleError(error),
-      },
-      {
-        status: 500,
-      }
-    );
+    console.error("Error POST /api/conciliacion/ajustar:", error);
+    return NextResponse.json({ error: "No fue posible generar el ajuste.", detalle: detalleError(error) }, { status: 500 });
   }
 }

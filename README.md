@@ -97,7 +97,16 @@ Resumen (detalle y referencias OWASP/NIST/ISO 27001 en [docs/SEGURIDAD.md](docs/
 
 ```bash
 npm run prueba:unitarias        # 17 pruebas: seguridad (TOTP RFC 6238, cifrado, hash, política, entradas), límites, traducción SQL
+npm run prueba:api              # 24 pruebas (PA01–PA24) de la API v2 sobre una SQLite temporal; PostgreSQL con
+                                #   DATABASE_URL=... MINEBLAST_PRUEBAS_BD_DESECHABLE=1
+npm run prueba:dw               # IT01–IT12 contra Databricks (dw y dw_v2)
+npm run prueba:io               # IO01–IO10 interoperabilidad AWS ↔ Databricks (ver docs/GUIA_PUESTA_EN_MARCHA.md)
+python3 scripts/pruebas-dw-v2/probar_carga_postgres.py envios.json --psql "psql ..."   # carga del DW v2 sobre PostgreSQL
 ```
+
+Modelo de datos v2 (22 tablas): catálogos (explosivo, lote, labor, turno…), `vale_detalle` con clave
+`(vale_id, nro_linea)` y cada movimiento ligado a su documento de origen (línea de vale o conciliación). Una base
+v11 se convierte sola al iniciar. Puesta en marcha paso a paso: **[docs/GUIA_PUESTA_EN_MARCHA.md](docs/GUIA_PUESTA_EN_MARCHA.md)**.
 
 El paquete `mineblast-evidencias` incluye el arnés que ejecuta **42 pruebas** sobre los Route Handlers reales, en
 **SQLite y en PostgreSQL** (`DATABASE_URL=...`), más una prueba del modo sin conexión en Chromium real (P39). Cubre

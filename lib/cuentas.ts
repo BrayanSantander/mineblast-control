@@ -82,11 +82,11 @@ export function aSesion(u: FilaUsuario, sid: string, expira: number): UsuarioSes
 }
 
 export async function buscarPorUsuario(usuario: string): Promise<FilaUsuario | undefined> {
-  return (await db.uno("SELECT * FROM usuarios WHERE LOWER(usuario) = LOWER(?)", usuario.trim())) as FilaUsuario | undefined;
+  return (await db.uno("SELECT * FROM usuario WHERE LOWER(usuario) = LOWER(?)", usuario.trim())) as FilaUsuario | undefined;
 }
 
 export async function buscarPorId(id: string): Promise<FilaUsuario | undefined> {
-  return (await db.uno("SELECT * FROM usuarios WHERE id = ?", id)) as FilaUsuario | undefined;
+  return (await db.uno("SELECT * FROM usuario WHERE id = ?", id)) as FilaUsuario | undefined;
 }
 
 export async function registrarAuditoria(usuario: string, accion: string, entidad: string, registroId: number | null, detalle: string) {
@@ -113,7 +113,7 @@ const ahoraIso = () => new Date().toISOString();
  */
 async function registrarFallo(fila: FilaUsuario, motivo: string): Promise<ResultadoLogin> {
   const r = await db.uno<{ intentos_fallidos: number }>(
-    `UPDATE usuarios SET intentos_fallidos = intentos_fallidos + 1, actualizado_en = ? WHERE id = ? RETURNING intentos_fallidos`,
+    `UPDATE usuario SET intentos_fallidos = intentos_fallidos + 1, actualizado_en = ? WHERE id = ? RETURNING intentos_fallidos`,
     ahoraIso(),
     fila.id
   );
@@ -121,7 +121,7 @@ async function registrarFallo(fila: FilaUsuario, motivo: string): Promise<Result
   const bloquear = intentos >= MAX_INTENTOS;
   if (bloquear) {
     await db.ejecutar(
-      `UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = ?, actualizado_en = ? WHERE id = ?`,
+      `UPDATE usuario SET intentos_fallidos = 0, bloqueado_hasta = ?, actualizado_en = ? WHERE id = ?`,
       new Date(Date.now() + MINUTOS_BLOQUEO * 60000).toISOString(),
       ahoraIso(),
       fila.id
@@ -185,7 +185,7 @@ export async function autenticar(usuario: string, password: string, codigo?: str
       paso !== null &&
       (
         await db.ejecutar(
-          `UPDATE usuarios SET mfa_ultimo_paso = ? WHERE id = ? AND (mfa_ultimo_paso IS NULL OR mfa_ultimo_paso < ?)`,
+          `UPDATE usuario SET mfa_ultimo_paso = ? WHERE id = ? AND (mfa_ultimo_paso IS NULL OR mfa_ultimo_paso < ?)`,
           paso,
           fila.id,
           paso
@@ -195,7 +195,7 @@ export async function autenticar(usuario: string, password: string, codigo?: str
   }
 
   await db.ejecutar(
-    `UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL, ultimo_acceso = ?, actualizado_en = ? WHERE id = ?`,
+    `UPDATE usuario SET intentos_fallidos = 0, bloqueado_hasta = NULL, ultimo_acceso = ?, actualizado_en = ? WHERE id = ?`,
     ahoraIso(),
     ahoraIso(),
     fila.id
@@ -203,7 +203,7 @@ export async function autenticar(usuario: string, password: string, codigo?: str
 
   // Hash con parámetros antiguos: se recalcula con los vigentes ahora que se conoce la clave.
   if (necesitaRehash(fila.password_hash)) {
-    await db.ejecutar(`UPDATE usuarios SET password_hash = ? WHERE id = ?`, hashPassword(password), fila.id);
+    await db.ejecutar(`UPDATE usuario SET password_hash = ? WHERE id = ?`, hashPassword(password), fila.id);
   }
 
   return { ok: true, usuario: fila };
@@ -213,7 +213,7 @@ export async function crearSesion(usuarioId: string, agente: string | null, ip: 
   const sid = randomUUID();
   const exp = Math.floor(Date.now() / 1000) + DURACION_SESION_SEG;
   await db.ejecutar(
-    `INSERT INTO sesiones (sid, usuario_id, expira_en, agente, ip, ultimo_uso) VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sesion (sid, usuario_id, expira_en, agente, ip, ultimo_uso) VALUES (?, ?, ?, ?, ?, ?)`,
     sid,
     usuarioId,
     new Date(exp * 1000).toISOString(),
@@ -230,7 +230,7 @@ export async function crearSesion(usuarioId: string, agente: string | null, ip: 
  * Administrador). El último uso se registra como máximo una vez por minuto.
  */
 export async function sesionVigente(sid: string, usuarioId: string): Promise<FilaUsuario | null> {
-  const s = (await db.uno(`SELECT revocada_en, expira_en, usuario_id, creada_en, ultimo_uso FROM sesiones WHERE sid = ?`, sid)) as
+  const s = (await db.uno(`SELECT revocada_en, expira_en, usuario_id, creada_en, ultimo_uso FROM sesion WHERE sid = ?`, sid)) as
     | { revocada_en: string | null; expira_en: string; usuario_id: string; creada_en: string; ultimo_uso: string | null }
     | undefined;
 
@@ -244,29 +244,29 @@ export async function sesionVigente(sid: string, usuarioId: string): Promise<Fil
   const ultimo = s.ultimo_uso ? new Date(s.ultimo_uso).getTime() : new Date(s.creada_en.replace(" ", "T") + (s.creada_en.endsWith("Z") ? "" : "Z")).getTime();
   const limite = minutosInactividad(u.rol) * 60_000;
   if (Number.isFinite(ultimo) && Date.now() - ultimo > limite) {
-    await db.ejecutar(`UPDATE sesiones SET revocada_en = ? WHERE sid = ? AND revocada_en IS NULL`, ahoraIso(), sid);
+    await db.ejecutar(`UPDATE sesion SET revocada_en = ? WHERE sid = ? AND revocada_en IS NULL`, ahoraIso(), sid);
     await registrarAuditoria(u.usuario, "SESION_INACTIVA", "SESION", null, `Sesión cerrada por ${minutosInactividad(u.rol)} min de inactividad`);
     return null;
   }
   if (!Number.isFinite(ultimo) || Date.now() - ultimo > 60_000) {
-    await db.ejecutar(`UPDATE sesiones SET ultimo_uso = ? WHERE sid = ?`, ahoraIso(), sid);
+    await db.ejecutar(`UPDATE sesion SET ultimo_uso = ? WHERE sid = ?`, ahoraIso(), sid);
   }
   return u;
 }
 
 export async function revocarSesion(sid: string) {
-  (await db.ejecutar(`UPDATE sesiones SET revocada_en = ? WHERE sid = ? AND revocada_en IS NULL`, ahoraIso(), sid));
+  (await db.ejecutar(`UPDATE sesion SET revocada_en = ? WHERE sid = ? AND revocada_en IS NULL`, ahoraIso(), sid));
 }
 
 export async function revocarSesionesDeUsuario(usuarioId: string, exceptoSid?: string) {
-  (await db.ejecutar(`UPDATE sesiones SET revocada_en = ? WHERE usuario_id = ? AND revocada_en IS NULL AND sid <> ?`, ahoraIso(),
+  (await db.ejecutar(`UPDATE sesion SET revocada_en = ? WHERE usuario_id = ? AND revocada_en IS NULL AND sid <> ?`, ahoraIso(),
     usuarioId,
     exceptoSid ?? ""));
 }
 
 /* Contraseña definitiva elegida por el titular. */
 export async function cambiarPassword(usuarioId: string, nueva: string) {
-  (await db.ejecutar(`UPDATE usuarios SET password_hash = ?, debe_cambiar_password = 0, password_temporal_expira = NULL,
+  (await db.ejecutar(`UPDATE usuario SET password_hash = ?, debe_cambiar_password = 0, password_temporal_expira = NULL,
             intentos_fallidos = 0, bloqueado_hasta = NULL, actualizado_en = ? WHERE id = ?`, hashPassword(nueva), ahoraIso(), usuarioId));
 }
 
@@ -292,7 +292,7 @@ export function generarPasswordTemporal(): string {
 export async function asignarPasswordTemporal(usuarioId: string) {
   const password = generarPasswordTemporal();
   const expira = new Date(Date.now() + HORAS_CLAVE_TEMPORAL * 3600_000).toISOString();
-  (await db.ejecutar(`UPDATE usuarios SET password_hash = ?, debe_cambiar_password = 1, password_temporal_expira = ?,
+  (await db.ejecutar(`UPDATE usuario SET password_hash = ?, debe_cambiar_password = 1, password_temporal_expira = ?,
             intentos_fallidos = 0, bloqueado_hasta = NULL, actualizado_en = ? WHERE id = ?`, hashPassword(password), expira, ahoraIso(), usuarioId));
   await revocarSesionesDeUsuario(usuarioId);
   return { password, expira };
@@ -305,13 +305,13 @@ export async function asignarPasswordTemporal(usuarioId: string) {
 export async function listarUsuarios() {
   return (await db.todos(`SELECT u.id, u.usuario, u.nombre, u.cargo, u.correo, u.rol, u.activo, u.debe_cambiar_password, u.mfa_activo,
               u.password_temporal_expira, u.bloqueado_hasta, u.ultimo_acceso, u.creado_en,
-              (SELECT COUNT(*) FROM sesiones s WHERE s.usuario_id = u.id AND s.revocada_en IS NULL AND s.expira_en > ?) AS sesiones_activas
-         FROM usuarios u
+              (SELECT COUNT(*) FROM sesion s WHERE s.usuario_id = u.id AND s.revocada_en IS NULL AND s.expira_en > ?) AS sesiones_activas
+         FROM usuario u
         ORDER BY u.activo DESC, u.nombre`, ahoraIso()));
 }
 
 export async function siguienteIdUsuario(): Promise<string> {
-  const fila = (await db.uno(`SELECT id FROM usuarios WHERE id LIKE 'USR-%' ORDER BY id DESC LIMIT 1`)) as
+  const fila = (await db.uno(`SELECT id FROM usuario WHERE id LIKE 'USR-%' ORDER BY id DESC LIMIT 1`)) as
     | { id: string }
     | undefined;
   const n = fila ? Number(fila.id.slice(4)) + 1 : 1;
@@ -323,7 +323,7 @@ export async function crearUsuario(datos: { usuario: string; nombre: string; car
   const id = await siguienteIdUsuario();
   const password = generarPasswordTemporal();
   const expira = new Date(Date.now() + HORAS_CLAVE_TEMPORAL * 3600_000).toISOString();
-  (await db.ejecutar(`INSERT INTO usuarios (id, usuario, nombre, cargo, correo, rol, password_hash, debe_cambiar_password, password_temporal_expira)
+  (await db.ejecutar(`INSERT INTO usuario (id, usuario, nombre, cargo, correo, rol, password_hash, debe_cambiar_password, password_temporal_expira)
      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`, id,
     datos.usuario.trim(),
     datos.nombre.trim(),
@@ -341,7 +341,7 @@ export async function actualizarUsuario(
 ) {
   const u = await buscarPorId(id);
   if (!u) return false;
-  (await db.ejecutar(`UPDATE usuarios SET nombre = ?, cargo = ?, correo = ?, rol = ?, activo = ?, actualizado_en = ? WHERE id = ?`, cambios.nombre?.trim() || u.nombre,
+  (await db.ejecutar(`UPDATE usuario SET nombre = ?, cargo = ?, correo = ?, rol = ?, activo = ?, actualizado_en = ? WHERE id = ?`, cambios.nombre?.trim() || u.nombre,
     cambios.cargo?.trim() ?? u.cargo,
     cambios.correo === undefined ? u.correo : cambios.correo.trim().toLowerCase() || null,
     cambios.rol ?? u.rol,
@@ -355,12 +355,12 @@ export async function actualizarUsuario(
 }
 
 export async function desbloquearUsuario(id: string) {
-  (await db.ejecutar(`UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL, actualizado_en = ? WHERE id = ?`, ahoraIso(),
+  (await db.ejecutar(`UPDATE usuario SET intentos_fallidos = 0, bloqueado_hasta = NULL, actualizado_en = ? WHERE id = ?`, ahoraIso(),
     id));
 }
 
 export async function contarAdministradoresActivos(): Promise<number> {
-  return ((await db.uno(`SELECT COUNT(*) AS n FROM usuarios WHERE rol = 'ADMINISTRADOR' AND activo = 1`)) as { n: number }).n;
+  return ((await db.uno(`SELECT COUNT(*) AS n FROM usuario WHERE rol = 'ADMINISTRADOR' AND activo = 1`)) as { n: number }).n;
 }
 
 /* ------------------------------------------------------------------ */
@@ -378,28 +378,28 @@ export async function registrarSolicitud(usuarioIngresado: string): Promise<{ cr
     await registrarAuditoria(usuarioIngresado.slice(0, 60) || "(vacío)", "SOLICITUD_CLAVE", "USUARIO", null, "Cuenta inexistente o inactiva: no se registra");
     return { creada: false };
   }
-  const pendiente = (await db.uno(`SELECT id FROM solicitudes_acceso WHERE usuario_id = ? AND estado = 'PENDIENTE'`, u.id));
+  const pendiente = (await db.uno(`SELECT id FROM solicitud_acceso WHERE usuario_id = ? AND estado = 'PENDIENTE'`, u.id));
   if (pendiente) return { creada: false, usuario: u };
 
-  (await db.ejecutar(`INSERT INTO solicitudes_acceso (usuario_id) VALUES (?)`, u.id));
+  (await db.ejecutar(`INSERT INTO solicitud_acceso (usuario_id) VALUES (?)`, u.id));
   await registrarAuditoria(u.usuario, "SOLICITUD_CLAVE", "USUARIO", null, "Solicita clave temporal desde la pantalla de acceso");
   return { creada: true, usuario: u };
 }
 
 export async function listarSolicitudesPendientes() {
   return (await db.todos(`SELECT s.id, s.usuario_id, s.creada_en, u.usuario, u.nombre, u.correo, u.rol
-         FROM solicitudes_acceso s JOIN usuarios u ON u.id = s.usuario_id
+         FROM solicitud_acceso s JOIN usuario u ON u.id = s.usuario_id
         WHERE s.estado = 'PENDIENTE'
         ORDER BY s.creada_en`));
 }
 
 export async function cerrarSolicitudes(usuarioId: string, estado: "ATENDIDA" | "DESCARTADA", admin: string) {
-  return (await db.ejecutar(`UPDATE solicitudes_acceso SET estado = ?, atendida_por = ?, atendida_en = ? WHERE usuario_id = ? AND estado = 'PENDIENTE'`, estado, admin, ahoraIso(), usuarioId)).cambios;
+  return (await db.ejecutar(`UPDATE solicitud_acceso SET estado = ?, atendida_por = ?, atendida_en = ? WHERE usuario_id = ? AND estado = 'PENDIENTE'`, estado, admin, ahoraIso(), usuarioId)).cambios;
 }
 
 export async function correosDeAdministradores(): Promise<string[]> {
   return (
-    (await db.todos(`SELECT correo FROM usuarios WHERE rol = 'ADMINISTRADOR' AND activo = 1 AND correo IS NOT NULL`)) as {
+    (await db.todos(`SELECT correo FROM usuario WHERE rol = 'ADMINISTRADOR' AND activo = 1 AND correo IS NOT NULL`)) as {
       correo: string;
     }[]
   ).map((r) => r.correo);
@@ -420,7 +420,7 @@ export async function iniciarMfa(usuarioId: string) {
   if (u.mfa_activo === 1) return null;
   const secreto = generarSecretoTotp();
   await db.ejecutar(
-    `UPDATE usuarios SET mfa_secreto = ?, mfa_activo = 0, mfa_ultimo_paso = NULL, actualizado_en = ? WHERE id = ?`,
+    `UPDATE usuario SET mfa_secreto = ?, mfa_activo = 0, mfa_ultimo_paso = NULL, actualizado_en = ? WHERE id = ?`,
     cifrar(secreto),
     ahoraIso(),
     usuarioId
@@ -435,7 +435,7 @@ export async function confirmarMfa(usuarioId: string, codigo: string): Promise<b
   const paso = verificarTotp(descifrar(u.mfa_secreto), codigo, null);
   if (paso === null) return false;
   await db.ejecutar(
-    `UPDATE usuarios SET mfa_activo = 1, mfa_ultimo_paso = ?, actualizado_en = ? WHERE id = ?`,
+    `UPDATE usuario SET mfa_activo = 1, mfa_ultimo_paso = ?, actualizado_en = ? WHERE id = ?`,
     paso,
     ahoraIso(),
     usuarioId
@@ -447,7 +447,7 @@ export async function confirmarMfa(usuarioId: string, codigo: string): Promise<b
 /* Quita el segundo factor (teléfono perdido o cambio de equipo). Cierra sus sesiones. */
 export async function restablecerMfa(usuarioId: string) {
   await db.ejecutar(
-    `UPDATE usuarios SET mfa_secreto = NULL, mfa_activo = 0, mfa_ultimo_paso = NULL, actualizado_en = ? WHERE id = ?`,
+    `UPDATE usuario SET mfa_secreto = NULL, mfa_activo = 0, mfa_ultimo_paso = NULL, actualizado_en = ? WHERE id = ?`,
     ahoraIso(),
     usuarioId
   );

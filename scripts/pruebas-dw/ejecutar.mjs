@@ -17,7 +17,8 @@
  *
  * Requisitos:
  *   - Node 20+, `npm install` hecho en el proyecto.
- *   - .env.local con DATABRICKS_TOKEN (o variable de entorno).
+ *   - .env.local con DATABRICKS_TOKEN, o DATABRICKS_CLIENT_ID y DATABRICKS_CLIENT_SECRET
+ *     (entidad de servicio, OAuth M2M: la misma identidad que usa la aplicación en AWS).
  *   - La aplicación corriendo (npm run dev o npm start) para IT06, IT09, IT10 e IT12.
  *
  * Uso (desde la carpeta del proyecto):
@@ -71,6 +72,7 @@ const TOL = 0.01;
 const HOST = process.env.DATABRICKS_SERVER_HOSTNAME || "dbc-ea1ad31e-4ac2.cloud.databricks.com";
 const HTTP_PATH = process.env.DATABRICKS_HTTP_PATH || "/sql/1.0/warehouses/84ac3b16f41a8b1f";
 const TOKEN = process.env.DATABRICKS_TOKEN;
+const M2M = Boolean(process.env.DATABRICKS_CLIENT_ID && process.env.DATABRICKS_CLIENT_SECRET);
 
 const sello = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const SALIDA = path.join(AQUI, "resultados", sello);
@@ -171,13 +173,17 @@ try {
   process.exit(2);
 }
 const client = new DBSQLClient();
-if (!TOKEN) {
-  registrar("IT01", "Conexión al SQL Warehouse", "Sesión abierta con token", "No hay DATABRICKS_TOKEN en .env.local ni en el entorno", "NO CONFORME");
+if (!TOKEN && !M2M) {
+  registrar("IT01", "Conexión al SQL Warehouse", "Sesión abierta con token u OAuth M2M", "No hay DATABRICKS_TOKEN ni DATABRICKS_CLIENT_ID/SECRET en .env.local ni en el entorno", "NO CONFORME");
   terminar();
 }
 try {
   const t0 = performance.now();
-  const conexion = await client.connect({ host: HOST, path: HTTP_PATH, token: TOKEN });
+  const conexion = await client.connect(
+    M2M
+      ? { host: HOST, path: HTTP_PATH, authType: "databricks-oauth", oauthClientId: process.env.DATABRICKS_CLIENT_ID, oauthClientSecret: process.env.DATABRICKS_CLIENT_SECRET }
+      : { host: HOST, path: HTTP_PATH, token: TOKEN }
+  );
   session = await conexion.openSession();
   const r = await consultar("IT01_ping", "SELECT current_user() AS usuario, current_timestamp() AS ahora, version() AS version");
   registrar("IT01", "Conexión al SQL Warehouse", "Sesión SQL abierta y consulta respondida",
@@ -189,10 +195,22 @@ try {
 
 // IT02 / IT03
 const v01 = await ejecutarArchivo("01_inventario_esquema_y_conteos.sql");
+const v06 = await ejecutarArchivo("06_dw_v2.sql");
+// Controles del DW v2: todas las columnas numéricas deben ser 0 (V06.7 es informativa).
+const cerosV06 = (ids) => {
+  const p = [];
+  for (const id of ids) {
+    const r = v06[id];
+    if (!r || r.error) { p.push(`${id}: ${r?.error || "sin resultado"}`); continue; }
+    for (const f of r.filas) for (const [k, v] of Object.entries(f)) if (typeof v === "number" && v !== 0) p.push(`${id} ${k}=${v}`);
+  }
+  return p;
+};
 {
   // Modelo v2 (informe ES2): 4 hechos y 6 dimensiones. El modelo v1 del prototipo se informa como migración pendiente.
-  const v2 = ["dw.fact_consumo_explosivos", "dw.fact_conciliacion_inventario", "dw.fact_disparo", "dw.fact_produccion",
-    "dw.dim_fecha", "dw.dim_explosivo", "dw.dim_lote", "dw.dim_labor", "dw.dim_turno", "dw.dim_origen_dato"];
+  // El modelo v2 vive en el esquema dw_v2 (databricks/01_crear_dw_v2.sql); dw sigue alimentando los tableros v1.
+  const v2 = ["dw_v2.fact_consumo_explosivos", "dw_v2.fact_conciliacion_inventario", "dw_v2.fact_disparo", "dw_v2.fact_produccion",
+    "dw_v2.dim_fecha", "dw_v2.dim_explosivo", "dw_v2.dim_lote", "dw_v2.dim_labor", "dw_v2.dim_turno", "dw_v2.dim_origen_dato"];
   const v1 = ["dw.fact_consumo_explosivos", "dw.fact_conciliaciones_inventario", "dw.fact_disparo", "dw.fact_produccion",
     "dw.dim_fecha", "dw.dim_explosivo", "dw.dim_labor", "dw.dim_turno", "dw.dim_sector"];
   const hay = new Set((v01["V01.1"]?.filas || []).map((f) => `${f.table_schema}.${f.table_name}`));
@@ -204,9 +222,12 @@ const v01 = await ejecutarArchivo("01_inventario_esquema_y_conteos.sql");
 
   const l = num(v01["V01.5"]?.filas?.[0]?.lineas_sin_hecho);
   const c = num(v01["V01.6"]?.filas?.[0]?.conciliaciones_sin_hecho);
-  const ok = l === 0 && c === 0;
-  registrar("IT03", "Completitud operacional → DW", "0 líneas de vale y 0 conciliaciones sin hecho",
-    `${l ?? "error"} líneas sin hecho; ${c ?? "error"} conciliaciones sin hecho`, ok ? "CONFORME" : "NO CONFORME", "consultas/V01.5.json, V01.6.json");
+  const l2 = num(v06["V06.1"]?.filas?.[0]?.lineas_sin_hecho);
+  const c2 = num(v06["V06.2"]?.filas?.[0]?.conciliaciones_sin_hecho);
+  const ok = l === 0 && c === 0 && l2 === 0 && c2 === 0;
+  registrar("IT03", "Completitud operacional → DW (dw y dw_v2)", "0 líneas de vale y 0 conciliaciones sin hecho en ambos esquemas",
+    `dw: ${l ?? "error"} líneas y ${c ?? "error"} conciliaciones sin hecho; dw_v2: ${l2 ?? v06["V06.1"]?.error ?? "error"} líneas y ${c2 ?? v06["V06.2"]?.error ?? "error"} conciliaciones sin hecho`,
+    ok ? "CONFORME" : "NO CONFORME", "consultas/V01.5.json, V01.6.json, V06.1.json, V06.2.json");
 }
 
 // IT04 / IT05
@@ -224,13 +245,14 @@ const v02 = await ejecutarArchivo("02_integridad_y_grano.sql");
     }
   };
   ["V02.1", "V02.2", "V02.3", "V02.4", "V02.5"].forEach(sumaCeros);
+  problemas.push(...cerosV06(["V06.3", "V06.4"]));
   for (const id of ["V02.6", "V02.7", "V02.8", "V02.9"]) {
     const r = v02[id];
     if (!r || r.error) problemas.push(`${id}: ${r?.error || "sin resultado"}`);
     else if (r.filas.length) problemas.push(`${id}: ${r.filas.length} claves con más de una fila`);
   }
   registrar("IT04", "Integridad referencial y grano", "Claves únicas, sin huérfanas y una fila por grano declarado",
-    problemas.length ? problemas.join("; ") : "Sin claves repetidas, huérfanas ni duplicados de grano (V02.1–V02.9)",
+    problemas.length ? problemas.join("; ") : "Sin claves repetidas, huérfanas ni duplicados de grano (V02.1–V02.9 en dw; V06.3–V06.4 en dw_v2)",
     problemas.length ? "NO CONFORME" : "CONFORME", "consultas/V02.*.json");
 
   const p2 = [];
@@ -240,6 +262,7 @@ const v02 = await ejecutarArchivo("02_integridad_y_grano.sql");
   if (v02["V02.11"]?.error) p2.push(v02["V02.11"].error);
   const firmas = num(v02["V02.12"]?.filas?.[0]?.filas_con_firma);
   if (firmas !== 0) p2.push(`filas con firma personal en el DW: ${firmas ?? v02["V02.12"]?.error}`);
+  p2.push(...cerosV06(["V06.5", "V06.6"]));
   registrar("IT05", "Reglas de negocio y datos personales", "diferencia = físico − sistema; sin medidas imposibles; 0 firmas en el DW",
     p2.length ? p2.join("; ") : "Reglas cumplidas y sin datos personales en el DW", p2.length ? "NO CONFORME" : "CONFORME", "consultas/V02.10–12.json");
 }

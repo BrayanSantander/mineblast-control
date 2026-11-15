@@ -4,10 +4,10 @@
 -- Guardar la salida completa (CSV o captura) con fecha, hora y usuario.
 -- =====================================================================
 
--- V01.1 Objetos existentes por esquema (operacional, dw, analytics)
+-- V01.1 Objetos existentes por esquema (operacional, dw, dw_v2, analytics)
 SELECT table_schema, table_name, table_type
 FROM mineblast.information_schema.tables
-WHERE table_schema IN ('operacional', 'dw', 'analytics')
+WHERE table_schema IN ('operacional', 'dw', 'dw_v2', 'analytics')
 ORDER BY table_schema, table_name;
 
 -- V01.2 Columnas y tipos de las tablas del DW (respaldo del DDL efectivo)

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { useSesion } from "@/components/SesionContext";
+import { EXPLOSIVOS, unidadDe } from "@/lib/catalogo";
 
 type Inventario = {
   id: number;
@@ -41,37 +42,16 @@ type Movimiento = {
   creado_en: string;
 };
 
-const EXPLOSIVOS = [
-  "AMEX",
-  "AMEX UH",
-  "AMEX LD",
-  "AMEXAL 400",
-  "EMULNOR 3000",
-  "EMULSION GRANEL",
-  "SENATEL ULTREX",
-  "SOFTRON",
-  "TRIMEX",
-  "EXACORTE",
-  "PENTEX CILINDRICO 150",
-  "PENTEX CILINDRICO 225",
-  "PENTEX CILINDRICO 450",
-  "MINIBOOSTER 40G",
-  "RIOCORD 3P",
-  "GUIA COMPUESTA",
-  "I-KON",
-  "CABLE DE DISPARO",
-  "CABLE DE CONEXION",
-  "DET NO ELECTRICO",
-];
 
 const hoy = fechaLocalISO();
 
+/*
+ * Movimientos que se registran a mano (D20). El despacho sale del vale
+ * (Despachos) y los ajustes, de una conciliación autorizada (Conciliación).
+ */
 const PERMISO_MOVIMIENTO: Record<string, string> = {
   REABASTECIMIENTO: "REABASTECER",
-  DESPACHO: "DESPACHAR_VALE",
   DEVOLUCION: "REGISTRAR_DEVOLUCION",
-  AJUSTE_ENTRADA: "GENERAR_AJUSTE",
-  AJUSTE_SALIDA: "GENERAR_AJUSTE",
 };
 
 const NOMBRE_MOVIMIENTO: Record<string, string> = {
@@ -105,6 +85,7 @@ export default function InventarioPage() {
     cantidad: "",
     unidad: "KG",
     lote: "",
+    numero_vale: "",
     proveedor: "",
     documento_referencia: "",
     responsable: "",
@@ -193,6 +174,8 @@ export default function InventarioPage() {
     setForm((anterior) => ({
       ...anterior,
       [campo]: valor,
+      // La unidad la fija el catálogo del explosivo.
+      ...(campo === "explosivo" && unidadDe(valor) ? { unidad: unidadDe(valor) as string } : {}),
     }));
   }
 
@@ -204,6 +187,7 @@ export default function InventarioPage() {
       cantidad: "",
       unidad: "KG",
       lote: "",
+      numero_vale: "",
       proveedor: "",
       documento_referencia: "",
       responsable: "",
@@ -228,6 +212,11 @@ export default function InventarioPage() {
       setError(
         "Debes indicar el lote para mantener la trazabilidad."
       );
+      return;
+    }
+
+    if (form.tipo_movimiento === "DEVOLUCION" && !form.numero_vale.trim()) {
+      setError("Para una devolución indica el número del vale despachado.");
       return;
     }
 
@@ -261,7 +250,7 @@ export default function InventarioPage() {
           body: JSON.stringify({
             ...form,
             cantidad: Number(form.cantidad),
-            usuario: "USUARIO_PRUEBA",
+            numero_vale: form.tipo_movimiento === "DEVOLUCION" ? form.numero_vale.trim() : undefined,
           }),
         }
       );
@@ -403,8 +392,8 @@ export default function InventarioPage() {
             </h2>
 
             <p className="panel-subtitle">
-              Registra reabastecimientos, despachos,
-              devoluciones y ajustes de inventario.
+              Registra ingresos de lotes y devoluciones de vales. El despacho
+              se hace desde el vale y los ajustes, desde una conciliación.
             </p>
             </div>
           </div>
@@ -504,6 +493,8 @@ export default function InventarioPage() {
                     )
                   }
                   className="mine-input"
+                  disabled={Boolean(unidadDe(form.explosivo))}
+                  title="La unidad la define el catálogo del explosivo"
                 >
                   <option value="KG">
                     Kilogramos
@@ -533,6 +524,23 @@ export default function InventarioPage() {
                   required
                 />
               </Campo>
+
+              {form.tipo_movimiento === "DEVOLUCION" && (
+                <Campo label="N° de vale despachado">
+                  <input
+                    value={form.numero_vale}
+                    onChange={(e) =>
+                      actualizarCampo(
+                        "numero_vale",
+                        e.target.value
+                      )
+                    }
+                    className="mine-input"
+                    placeholder="Ej: V-2026-0142"
+                    required
+                  />
+                </Campo>
+              )}
 
               <Campo label="Proveedor / procedencia">
                 <input

@@ -4,6 +4,7 @@ import { correosDeAdministradores, registrarSolicitud } from "@/lib/cuentas";
 import { enviarCorreo, escapar, urlAcceso } from "@/lib/correo";
 import { NOMBRE_ROL } from "@/lib/usuarios";
 import { problemaEnEntrada } from "@/lib/validacion";
+import { ipCliente } from "@/lib/ip-cliente";
 
 /*
  * «¿Olvidaste tu contraseña?»: deja una solicitud para el administrador.
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Ingresa tu nombre de usuario." }, { status: 400 });
   }
 
-  const origen = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  const origen = ipCliente(request);
   if (excedeLimite(origen)) {
     return NextResponse.json({ error: "Demasiadas solicitudes. Intenta nuevamente en unos minutos." }, { status: 429 });
   }

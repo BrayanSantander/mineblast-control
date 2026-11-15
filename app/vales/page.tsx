@@ -3,6 +3,7 @@
 import { fechaLocalISO } from "@/lib/fechas";
 import { esErrorDeRed, guardarPendiente } from "@/lib/cola-offline";
 import { useSesion } from "@/components/SesionContext";
+import { EXPLOSIVOS, unidadDe } from "@/lib/catalogo";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -21,28 +22,6 @@ type Producto = {
   lote: string;
 };
 
-const EXPLOSIVOS = [
-  "AMEX",
-  "AMEX UH",
-  "AMEX LD",
-  "AMEXAL 400",
-  "EMULNOR 3000",
-  "EMULSION GRANEL",
-  "SENATEL ULTREX",
-  "SOFTRON",
-  "TRIMEX",
-  "EXACORTE",
-  "PENTEX CILINDRICO 150",
-  "PENTEX CILINDRICO 225",
-  "PENTEX CILINDRICO 450",
-  "MINIBOOSTER 40G",
-  "RIOCORD 3P",
-  "GUIA COMPUESTA",
-  "I-KON",
-  "CABLE DE DISPARO",
-  "CABLE DE CONEXION",
-  "DET NO ELECTRICO",
-];
 
 function productoVacio(): Producto {
   return {
@@ -99,6 +78,8 @@ export default function NuevoValePage() {
           ? {
               ...producto,
               [campo]: valor,
+              // La unidad la fija el catálogo: cada explosivo se controla en una sola unidad.
+              ...(campo === "explosivo" && unidadDe(valor) ? { unidad: unidadDe(valor) as string } : {}),
             }
           : producto
       )
@@ -629,6 +610,8 @@ export default function NuevoValePage() {
                           )
                         }
                         className="mine-select"
+                        disabled={Boolean(unidadDe(producto.explosivo))}
+                        title="La unidad la define el catálogo del explosivo"
                         required
                       >
                         <option value="KG">

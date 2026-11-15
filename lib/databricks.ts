@@ -135,13 +135,54 @@ async function obtenerConexion(): Promise<Conexion> {
 
 const esErrorDeCredencial = (e: unknown) => /401|403|unauthori|invalid.*token|expired/i.test(String((e as Error)?.message ?? e));
 
-async function ejecutar(sql: string) {
+/*
+ * Parámetros con nombre (:nombre) del conector @databricks/sql (D18): los
+ * valores viajan aparte del texto SQL, de modo que un dato con comillas o
+ * con SQL no puede alterar la sentencia. Todos se envían como texto y la
+ * sentencia los convierte con CAST(NULLIF(:p, '') AS tipo); el texto vacío
+ * representa NULL.
+ */
+export type ParametrosDatabricks = Record<string, string | number | null | undefined>;
+
+function normalizarParametros(params?: ParametrosDatabricks): Record<string, string> | undefined {
+  if (!params) return undefined;
+  const salida: Record<string, string> = {};
+  for (const [k, v] of Object.entries(params)) salida[k] = v === null || v === undefined ? "" : String(v);
+  return salida;
+}
+
+/*
+ * Modo simulado SOLO para pruebas automáticas (nunca en producción):
+ * MINEBLAST_DATABRICKS_SIMULADO=1 registra cada sentencia y sus parámetros
+ * en globalThis.__mineblastDatabricks y responde como si Databricks las
+ * hubiera aceptado; MINEBLAST_DATABRICKS_SIMULADO=sin_conexion simula la caída.
+ */
+type LlamadaSimulada = { sql: string; params?: Record<string, string> };
+function simulado(): string | null {
+  if (process.env.NODE_ENV === "production") return null;
+  return process.env.MINEBLAST_DATABRICKS_SIMULADO || null;
+}
+function ejecutarSimulado(modo: string, sql: string, params?: Record<string, string>) {
+  if (modo === "sin_conexion") {
+    throw new DatabricksNoDisponible("SIN_CONEXION", "Databricks simulado sin conexión.", "Modo de prueba.");
+  }
+  const g = globalThis as unknown as { __mineblastDatabricks?: LlamadaSimulada[] };
+  (g.__mineblastDatabricks ??= []).push({ sql, params });
+  if (/^\s*SELECT\s+registro_uuid/i.test(sql) && params?.registro_uuid) return [{ registro_uuid: params.registro_uuid }];
+  return [];
+}
+
+async function ejecutar(sql: string, params?: Record<string, string>) {
   const c = await obtenerConexion();
   const session = await c.openSession();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let operation: any;
   try {
-    operation = await session.executeStatement(sql, { runAsync: false, maxRows: 1000 });
+    operation = await session.executeStatement(sql, {
+      runAsync: false,
+      maxRows: 1000,
+      ...(params && Object.keys(params).length > 0 ? { namedParameters: params } : {}),
+    });
     return await operation.fetchAll();
   } finally {
     if (operation) await operation.close().catch(() => {});
@@ -149,16 +190,19 @@ async function ejecutar(sql: string) {
   }
 }
 
-export async function queryDatabricks(sql: string) {
+export async function queryDatabricks(sql: string, parametros?: ParametrosDatabricks) {
+  const params = normalizarParametros(parametros);
+  const modo = simulado();
+  if (modo) return ejecutarSimulado(modo, sql, params);
   try {
-    return await ejecutar(sql);
+    return await ejecutar(sql, params);
   } catch (error) {
     if (error instanceof DatabricksNoDisponible) throw error;
 
     // Token vencido: se renueva la conexión y se reintenta una sola vez.
     if (esErrorDeCredencial(error)) {
       await cerrarConexion();
-      return await ejecutar(sql);
+      return await ejecutar(sql, params);
     }
     throw error;
   }

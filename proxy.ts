@@ -19,6 +19,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { consumir, LIMITES } from "@/lib/limite";
 import { COOKIE_SESION, leerSesionFirmada } from "@/lib/seguridad";
+import { ipCliente } from "@/lib/ip-cliente";
 
 const RUTAS_PUBLICAS = [
   "/login",
@@ -79,7 +80,7 @@ function conCabecerasSeguras(response: NextResponse, https: boolean) {
 }
 
 function ipDe(request: NextRequest) {
-  return request.headers.get("x-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "local";
+  return ipCliente(request);
 }
 
 /* El sitio se identifica por el host que ve el navegador (detrás del balanceador de AWS puede llegar en X-Forwarded-Host). */

@@ -1018,7 +1018,12 @@ export async function procesarDataWarehouse() {
 
 
 
-          TRIM(c.responsable)
+          /*
+           * D13: el nombre de quien contó no se copia al DW (minimización de
+           * datos personales, Ley 19.628/21.719). La trazabilidad a la persona
+           * queda en la base operacional y en la auditoría.
+           */
+          CAST(NULL AS STRING)
 
             AS responsable,
 

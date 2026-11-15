@@ -57,7 +57,8 @@ interface Motor {
 /* ------------------------------------------------------------------ */
 
 function motorSqlite(): Motor {
-  const dir = process.env.MINEBLAST_DATA_DIR || path.join(process.cwd(), "data");
+  // turbopackIgnore: la ruta se resuelve en tiempo de ejecución; sin el comentario, Turbopack incluye todo el proyecto en la salida standalone (D17).
+  const dir = process.env.MINEBLAST_DATA_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "data");
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   const base = new Database(path.join(dir, "mineblast.db"));
   base.pragma("journal_mode = WAL");
@@ -298,7 +299,10 @@ export const db = {
 
   /* Uso interno: DDL de esquema. */
   async script(sql: string) {
-    await motor().script(sql);
+    // Dentro de una transacción el DDL usa la misma conexión (PostgreSQL ejecuta varias sentencias por protocolo simple).
+    const tx = contexto.getStore();
+    if (tx) await tx.consultar(sql, []);
+    else await motor().script(sql);
   },
 
   async _conInicializacion<T>(fn: () => Promise<T>): Promise<T> {

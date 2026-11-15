@@ -4,6 +4,7 @@ import { aSesion, autenticar, crearSesion, registrarAuditoria } from "@/lib/cuen
 import { COOKIE_SESION, DURACION_SESION_SEG, firmarSesion, opcionesCookie } from "@/lib/seguridad";
 import { inicioPorRol } from "@/lib/usuarios";
 import { problemaEnEntrada } from "@/lib/validacion";
+import { ipCliente } from "@/lib/ip-cliente";
 
 export async function POST(request: NextRequest) {
   try {
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
     }
 
     const fila = resultado.usuario;
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || null;
+    const ip = ipCliente(request, "") || null;
     const { sid, exp } = await crearSesion(fila.id, request.headers.get("user-agent"), ip);
     const sesion = aSesion(fila, sid, exp);
 

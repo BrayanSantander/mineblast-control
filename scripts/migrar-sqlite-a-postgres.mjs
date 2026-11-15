@@ -7,25 +7,30 @@
  *     node scripts/migrar-sqlite-a-postgres.mjs [ruta/a/mineblast.db] [--verificar]
  *
  * Qué hace:
- *   1. Crea el esquema en PostgreSQL con el mismo código de la aplicación
- *      (lib/esquema.ts), compilado al vuelo con esbuild.
- *   2. Copia todas las tablas operacionales en orden de llaves foráneas,
- *      conservando los id, dentro de UNA transacción (todo o nada).
- *   3. Ajusta las secuencias de id para que los nuevos registros sigan
- *      después del último migrado.
- *   4. Compara el número de filas de cada tabla en origen y destino.
+ *   1. Copia la base SQLite a una carpeta temporal y la abre con el código de
+ *      la aplicación: si es una base v11, la convierte al modelo v2 (la base
+ *      original NO se modifica).
+ *   2. Crea el esquema v2 en PostgreSQL con el mismo código (lib/esquema.ts).
+ *   3. Vacía los catálogos sembrados en el destino y copia las 21 tablas del
+ *      modelo v2 (salvo las sesiones) en orden de llaves foráneas, conservando
+ *      los id, dentro de UNA transacción (todo o nada). La auditoría se
+ *      vuelve a sellar en el destino en el mismo orden, así que su cadena
+ *      SHA-256 queda idéntica.
+ *   4. Ajusta las secuencias de id y compara el número de filas de cada tabla.
  *
- * Se niega a ejecutar si el destino ya tiene datos operacionales (para no
- * mezclar bases). Las sesiones no se migran: en la nube todos ingresan de
- * nuevo. Las cuentas de usuario se copian con sus contraseñas (hash scrypt).
+ * Se niega a ejecutar si el destino ya tiene datos operacionales o auditoría
+ * (para no mezclar bases). Las sesiones no se migran: en la nube todos
+ * ingresan de nuevo. Las cuentas se copian con sus contraseñas (hash scrypt).
  */
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const proyecto = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const proyecto = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const archivo = path.resolve(process.argv.find((a, i) => i > 1 && !a.startsWith("--")) ?? path.join(proyecto, "data", "mineblast.db"));
 const soloVerificar = process.argv.includes("--verificar");
 
@@ -38,42 +43,49 @@ if (!fs.existsSync(archivo)) {
   process.exit(1);
 }
 
-/* Orden respetando llaves foráneas. */
+/* Orden respetando llaves foráneas (lib/esquema.ts, TABLAS_V2, sin "sesion"). */
 const TABLAS = [
-  "usuarios",
-  "solicitudes_acceso",
-  "vales",
-  "vale_detalle",
-  "movimientos_inventario",
-  "inventario",
-  "conciliaciones",
-  "sincronizacion",
-  "auditoria",
+  "rol", "permiso", "rol_permiso", "usuario", "solicitud_acceso",
+  "unidad_medida", "familia_explosivo", "explosivo", "proveedor", "lote", "existencia",
+  "sector", "labor", "turno", "tipo_movimiento",
+  "vale", "vale_detalle", "conciliacion", "movimiento_inventario", "auditoria", "cola_envio",
 ];
-const CON_ID_NUMERICO = TABLAS.filter((t) => t !== "usuarios");
+const OPERACIONALES = ["solicitud_acceso", "lote", "existencia", "vale", "vale_detalle", "conciliacion", "movimiento_inventario", "cola_envio", "auditoria"];
 
-/* 1. Esquema: se usa la misma inicialización que la aplicación. */
-async function crearEsquema() {
-  const esbuild = require(process.env.ESBUILD_PATH || "esbuild");
-  const salida = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mb-migrar-")), "esquema.cjs");
-  await esbuild.build({
-    stdin: { contents: `import db from "@/lib/db"; module.exports = async () => { await db.ping(); await db.cerrar(); };`, resolveDir: proyecto, loader: "ts" },
-    bundle: true,
-    platform: "node",
-    format: "cjs",
-    outfile: salida,
-    external: ["better-sqlite3", "pg", "@databricks/sql"],
-    alias: { "@": proyecto },
-    logLevel: "error",
-  });
-  await require(salida)();
+/* Ejecuta la inicialización de la aplicación (lib/db → lib/esquema) con el entorno indicado. */
+let iniciador = null;
+async function inicializar(env) {
+  if (!iniciador) {
+    const esbuild = require(process.env.ESBUILD_PATH || "esbuild");
+    iniciador = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mb-migrar-")), "iniciar.cjs");
+    await esbuild.build({
+      stdin: { contents: `import db from "@/lib/db"; (async () => { await db.ping(); await db.cerrar(); })().catch((e) => { console.error(e); process.exit(1); });`, resolveDir: proyecto, loader: "ts" },
+      bundle: true, platform: "node", format: "cjs", outfile: iniciador,
+      external: ["better-sqlite3", "pg", "@databricks/sql"], alias: { "@": proyecto }, logLevel: "error",
+    });
+  }
+  const NODE_PATH = [path.join(proyecto, "node_modules"), process.env.NODE_PATH].filter(Boolean).join(path.delimiter);
+  const r = spawnSync(process.execPath, [iniciador], { stdio: "inherit", env: { ...process.env, NODE_PATH, ...env } });
+  if (r.status !== 0) throw new Error("No fue posible inicializar el esquema.");
+}
+
+/* 1. Copia de trabajo de la base local, convertida a v2 si viene de la v11. */
+const copiaDir = fs.mkdtempSync(path.join(os.tmpdir(), "mb-origen-"));
+const copia = path.join(copiaDir, "mineblast.db");
+fs.copyFileSync(archivo, copia);
+for (const ext of ["-wal", "-shm"]) if (fs.existsSync(archivo + ext)) fs.copyFileSync(archivo + ext, copia + ext);
+{
+  const envSqlite = { ...process.env };
+  delete envSqlite.DATABASE_URL;
+  console.log("1/5 Preparando la base local (modelo v2) en una copia temporal…");
+  await inicializar({ ...envSqlite, DATABASE_URL: "", MINEBLAST_DATA_DIR: copiaDir });
 }
 
 const Database = require("better-sqlite3");
 const pg = require("pg");
 pg.types.setTypeParser(20, (v) => Number(v));
 
-const origen = new Database(archivo, { readonly: true });
+const origen = new Database(copia, { readonly: true });
 const sinTls = /sslmode=disable/.test(process.env.DATABASE_URL);
 const destino = new pg.Client({
   connectionString: process.env.DATABASE_URL.replace(/[?&]sslmode=[^&]*/, ""),
@@ -92,8 +104,8 @@ async function contar() {
 
 async function main() {
   if (!soloVerificar) {
-    console.log("1/4 Creando esquema en PostgreSQL…");
-    await crearEsquema();
+    console.log("2/5 Creando esquema v2 en PostgreSQL…");
+    await inicializar({});
   }
   await destino.connect();
 
@@ -103,7 +115,7 @@ async function main() {
   }
 
   const ocupadas = [];
-  for (const t of TABLAS.filter((t) => t !== "usuarios")) {
+  for (const t of OPERACIONALES) {
     if ((await destino.query(`SELECT COUNT(*) AS n FROM ${t}`)).rows[0].n > 0) ocupadas.push(t);
   }
   if (ocupadas.length) {
@@ -111,9 +123,12 @@ async function main() {
     process.exit(2);
   }
 
-  console.log("2/4 Copiando tablas…");
+  console.log("3/5 Copiando tablas…");
   await destino.query("BEGIN");
   try {
+    // Los catálogos y cuentas sembrados en el destino se reemplazan por los de origen (mismos id).
+    await destino.query(`TRUNCATE ${TABLAS.filter((t) => t !== "auditoria").join(", ")}, sesion RESTART IDENTITY CASCADE`);
+    await destino.query(`UPDATE auditoria_cadena SET ultimo_hash = '', eventos = 0 WHERE id = 1`);
     for (const t of TABLAS) {
       const colsDestino = new Set(
         (await destino.query(`SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1`, [t])).rows.map((r) => r.column_name)
@@ -125,17 +140,19 @@ async function main() {
         const parte = filas.slice(i, i + lote);
         const valores = [];
         const marcas = parte.map((f) => `(${cols.map((c) => { valores.push(f[c]); return `$${valores.length}`; }).join(", ")})`);
-        const conflicto =
-          t === "usuarios"
-            ? ` ON CONFLICT (id) DO UPDATE SET ${cols.filter((c) => c !== "id").map((c) => `${c} = EXCLUDED.${c}`).join(", ")}`
-            : "";
-        await destino.query(`INSERT INTO ${t} (${cols.join(", ")}) OVERRIDING SYSTEM VALUE VALUES ${marcas.join(", ")}${conflicto}`, valores);
+        await destino.query(`INSERT INTO ${t} (${cols.join(", ")}) OVERRIDING SYSTEM VALUE VALUES ${marcas.join(", ")}`, valores);
       }
       console.log(`   ${t.padEnd(24)} ${filas.length} filas`);
     }
 
-    console.log("3/4 Ajustando secuencias de id…");
-    for (const t of CON_ID_NUMERICO) {
+    console.log("4/5 Ajustando secuencias de id…");
+    for (const t of TABLAS) {
+      const conId = await destino.query(
+        `SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND column_name = 'id'`,
+        [t]
+      );
+      if (conId.rows.length === 0) continue;
+      if (!(await destino.query(`SELECT pg_get_serial_sequence($1, 'id') AS s`, [t])).rows[0].s) continue;
       await destino.query(`SELECT setval(pg_get_serial_sequence('${t}', 'id'), GREATEST((SELECT COALESCE(MAX(id), 0) FROM ${t}), 1), (SELECT COUNT(*) > 0 FROM ${t}))`);
     }
     await destino.query("COMMIT");
@@ -145,10 +162,10 @@ async function main() {
     process.exit(3);
   }
 
-  console.log("4/4 Verificando conteos…");
+  console.log("5/5 Verificando conteos…");
   const resumen = await contar();
   console.table(resumen);
-  if (resumen.some((r) => !r.ok && r.tabla !== "usuarios")) {
+  if (resumen.some((r) => !r.ok)) {
     console.error("Los conteos no coinciden. Revise antes de usar la base en la nube.");
     process.exit(4);
   }
@@ -162,5 +179,6 @@ main()
   })
   .finally(async () => {
     origen.close();
+    fs.rmSync(copiaDir, { recursive: true, force: true });
     await destino.end().catch(() => {});
   });

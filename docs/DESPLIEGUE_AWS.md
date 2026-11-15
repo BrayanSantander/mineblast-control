@@ -97,14 +97,18 @@ En la nube la aplicación no usa un token personal: usa una **entidad de servici
 2. En la entidad: *Secrets → Generate secret*. Copie el **Client ID** y el **Secret** (el secreto se muestra una sola vez).
 3. Permisos mínimos:
    - SQL Warehouse: *Permissions → mineblast-app → Can use*.
-   - Unity Catalog (editor SQL, como administrador):
+   - Unity Catalog: ejecute `databricks/05_permisos_unity_catalog.sql` como administrador. Resumen:
      ```sql
      GRANT USE CATALOG ON CATALOG mineblast TO `mineblast-app`;
-     GRANT USE SCHEMA, SELECT, MODIFY ON SCHEMA mineblast.operacional TO `mineblast-app`;
-     GRANT USE SCHEMA, SELECT, MODIFY ON SCHEMA mineblast.dw_v2 TO `mineblast-app`;
-     GRANT USE SCHEMA, SELECT ON SCHEMA mineblast.analytics TO `mineblast-app`;
+     GRANT USE SCHEMA, SELECT, MODIFY ON SCHEMA mineblast.operacional TO `mineblast-app`; -- espejo (sincronización)
+     GRANT USE SCHEMA, SELECT, MODIFY ON SCHEMA mineblast.dw TO `mineblast-app`;          -- pipeline v1 de los tableros
+     GRANT USE SCHEMA, SELECT ON SCHEMA mineblast.analytics TO `mineblast-app`;           -- vistas de los tableros
+     GRANT USE SCHEMA, SELECT ON SCHEMA mineblast.dw_v2 TO `mineblast-app`;               -- lo carga el job diario
      ```
      (Use el *Application ID* de la entidad si el nombre no es aceptado.)
+   - Antes de la primera sincronización ejecute `databricks/03_operacional_v2.sql` (crea las tablas espejo que falten;
+     no borra datos). Para el DW v2: `01_crear_dw_v2.sql` una vez y luego `04_carga_dw_v2.sql` (o el job de
+     `job_carga_diaria.yml`). Ver `databricks/LEEME.md`.
 4. Revoque el token personal usado en las pruebas (*Settings → Developer → Access tokens*).
 
 ---
@@ -152,7 +156,9 @@ export DATABASE_URL="postgres://mineblast_admin:CLAVE_MAESTRA@ENDPOINT-RDS:5432/
 # a) Crear el esquema (mismo código que usa la aplicación)
 npm run db:esquema
 
-# b) Si ya hay datos del piloto en SQLite, migrarlos (todo o nada, verifica conteos)
+# b) Si ya hay datos del piloto en SQLite, migrarlos (todo o nada, verifica conteos).
+#    Si la base es de la v11, el script la convierte al modelo v2 en una COPIA temporal
+#    (el archivo original no se modifica) y luego la copia a RDS.
 npm run db:migrar -- data/mineblast.db
 ```
 
@@ -205,7 +211,7 @@ RDS → `mineblast-db-sg` → regla de entrada **PostgreSQL 5432** con origen el
 | 4 | Crear cuentas reales y desactivar las de demostración | Solo cuentas nominativas activas |
 | 5 | Registrar un vale y despacharlo | Saldo descontado; evento en Auditoría |
 | 6 | En la tablet: instalar la app (*Agregar a pantalla de inicio*), modo avión, guardar un vale | «Guardado en esta tablet»; al quitar el modo avión se envía solo |
-| 7 | Sincronización → enviar a la central | Registros en `mineblast.operacional` y carga de `dw_v2` |
+| 7 | Sincronización → enviar a la central | Estado **OK**; registros en `mineblast.operacional` (vales, vale_detalle con `nro_linea`, movimientos, conciliaciones, explosivos). El DW v2 se actualiza con el job diario (`04_carga_dw_v2.sql`) |
 | 8 | CloudWatch → grupo `/ecs/mineblast-control` | Sin errores al iniciar |
 
 ---

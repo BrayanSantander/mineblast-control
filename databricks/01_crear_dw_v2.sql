@@ -78,7 +78,7 @@ CREATE TABLE dim_origen_dato (
   tipo_dato STRING NOT NULL COMMENT 'SINTETICO_VALIDACION u OPERACIONAL_MINEBLAST',
   sistema_fuente STRING NOT NULL COMMENT 'MineBlast, planilla de Planificación, etc.',
   CONSTRAINT pk_dim_origen_dato PRIMARY KEY (origen_key)
-) COMMENT 'Naturaleza del dato (dimensión basura)';
+) COMMENT 'Procedencia del dato (operacional o sintético)';
 
 -- 3. Hechos (sin clave propia: PK compuesta por las claves de las dimensiones)
 CREATE TABLE fact_consumo_explosivos (
@@ -89,12 +89,13 @@ CREATE TABLE fact_consumo_explosivos (
   turno_key BIGINT NOT NULL COMMENT 'Clave de dim_turno (PK y FK)',
   origen_key BIGINT NOT NULL COMMENT 'Clave de dim_origen_dato (PK y FK)',
   numero_vale STRING NOT NULL COMMENT 'Folio del vale (dimensión degenerada, parte de la PK)',
+  nro_linea SMALLINT NOT NULL COMMENT 'Línea del vale (dimensión degenerada, parte de la PK; propaga la PK de vale_detalle)',
   cantidad_despachada DECIMAL(12,3) NOT NULL COMMENT 'Aditiva',
   cantidad_devuelta DECIMAL(12,3) NOT NULL COMMENT 'Aditiva',
   consumo_neto DECIMAL(12,3) NOT NULL COMMENT 'despachada − devuelta',
   costo_clp DECIMAL(14,2) NOT NULL COMMENT 'consumo_neto × precio vigente',
   cantidad_equivalente DECIMAL(12,3) NOT NULL COMMENT 'consumo_neto × factor',
-  CONSTRAINT pk_fact_consumo_explosivos PRIMARY KEY (fecha_key, explosivo_key, lote_key, labor_key, turno_key, origen_key, numero_vale),
+  CONSTRAINT pk_fact_consumo_explosivos PRIMARY KEY (fecha_key, explosivo_key, lote_key, labor_key, turno_key, origen_key, numero_vale, nro_linea),
   CONSTRAINT fk_fact_consumo_explosivos_fecha FOREIGN KEY (fecha_key) REFERENCES dim_fecha (fecha_key),
   CONSTRAINT fk_fact_consumo_explosivos_explosivo FOREIGN KEY (explosivo_key) REFERENCES dim_explosivo (explosivo_key),
   CONSTRAINT fk_fact_consumo_explosivos_lote FOREIGN KEY (lote_key) REFERENCES dim_lote (lote_key),

@@ -1,36 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requerirPermiso } from "@/lib/autorizacion";
 import { randomUUID } from "crypto";
+
+import { requerirPermiso } from "@/lib/autorizacion";
+import { idTipoMovimiento } from "@/lib/catalogo";
 import db from "@/lib/database";
 import { detalleError } from "@/lib/errores";
+import { ErrorNegocio, SQL_LINEAS, SQL_VALES, auditar, encolar, fijarSaldo, saldoLote } from "@/lib/operacion";
 import { problemaEnEntrada } from "@/lib/validacion";
 
-type Vale = {
-  id: number;
-  registro_uuid: string;
-  numero_vale: string;
-  fecha_vale: string;
-  labor: string;
-  supervisor: string | null;
-  estado: string;
-};
+type Vale = { id: number; registro_uuid: string; numero_vale: string; fecha_vale: string; labor: string; estado: string; solicitante_id: string | null };
+type Linea = { nro_linea: number; explosivo: string; cantidad: number; unidad: string; lote: string | null; lote_id: number | null };
 
-type DetalleVale = {
-  id: number;
-  explosivo: string;
-  cantidad: number;
-  unidad: string | null;
-  lote: string | null;
-};
+const DESPACHO = idTipoMovimiento("DESPACHO");
 
-type Stock = {
-  id: number;
-  explosivo: string;
-  lote: string;
-  unidad: string | null;
-  stock_actual: number;
-};
-
+/*
+ * Despacho de un vale: una salida por línea, ligada a la línea con la clave
+ * compuesta (vale_id, nro_linea). Todo o nada dentro de una transacción.
+ */
 export async function POST(request: NextRequest) {
   const { usuario: sesion, respuesta: denegado } = await requerirPermiso(request, "DESPACHAR_VALE");
   if (denegado) return denegado;
@@ -43,429 +29,109 @@ export async function POST(request: NextRequest) {
     }
 
     const valeId = Number(body.vale_id);
-
     if (!Number.isInteger(valeId) || valeId <= 0) {
-      return NextResponse.json(
-        {
-          error: "Debes seleccionar un vale válido.",
-        },
-        {
-          status: 400,
-        }
+      return NextResponse.json({ error: "Debes seleccionar un vale válido." }, { status: 400 });
+    }
+
+    const vale = await db.uno<Vale>(`${SQL_VALES} WHERE v.id = ?`, valeId);
+    if (!vale) return NextResponse.json({ error: "El vale seleccionado no existe." }, { status: 404 });
+
+    // Separación de funciones: quien solicitó el vale no lo despacha.
+    if (vale.solicitante_id && vale.solicitante_id === sesion.id) {
+      return NextResponse.json({ error: "Quien solicitó el vale no puede despacharlo.", codigo: "SEPARACION_FUNCIONES" }, { status: 403 });
+    }
+
+    const movimientos = await db.transaccion(async () => {
+      // Bloquea el vale: dos tablets que despachan el mismo vale quedan en fila y la segunda recibe 409.
+      await db.ejecutar(`UPDATE vale SET actualizado_en = actualizado_en WHERE id = ?`, vale.id);
+      const ya = await db.uno<{ total: number }>(
+        `SELECT COUNT(*) AS total FROM movimiento_inventario WHERE vale_id = ? AND tipo_movimiento_id = ?`,
+        vale.id,
+        DESPACHO
       );
-    }
+      if (Number(ya?.total) > 0 || vale.estado !== "PENDIENTE") throw new ErrorNegocio(409, "Este vale ya tiene un despacho registrado.");
 
-    const vale = (await db.uno(`
-        SELECT
-          id,
-          registro_uuid,
-          numero_vale,
-          fecha_vale,
-          labor,
-          supervisor,
-          estado
-        FROM vales
-        WHERE id = ?
-      `, valeId)) as Vale | undefined;
+      const lineas = await db.todos<Linea>(`${SQL_LINEAS} WHERE d.vale_id = ? ORDER BY d.nro_linea`, vale.id);
+      if (lineas.length === 0) throw new ErrorNegocio(400, "El vale no contiene productos para despachar.");
 
-    if (!vale) {
-      return NextResponse.json(
-        {
-          error: "El vale seleccionado no existe.",
-        },
-        {
-          status: 404,
-        }
-      );
-    }
-
-    /*
-     * Evitar despachar el mismo vale dos veces.
-     */
-    const despachoExistente = (await db.uno(`
-        SELECT COUNT(*) AS total
-        FROM movimientos_inventario
-        WHERE vale_id = ?
-          AND tipo_movimiento = 'DESPACHO'
-      `, vale.id)) as { total: number };
-
-    if (despachoExistente.total > 0) {
-      return NextResponse.json(
-        {
-          error:
-            "Este vale ya tiene un despacho registrado.",
-        },
-        {
-          status: 409,
-        }
-      );
-    }
-
-    const detalles = (await db.todos(`
-        SELECT
-          id,
-          explosivo,
-          cantidad,
-          unidad,
-          lote
-        FROM vale_detalle
-        WHERE vale_id = ?
-        ORDER BY id
-      `, vale.id)) as DetalleVale[];
-
-    if (detalles.length === 0) {
-      return NextResponse.json(
-        {
-          error:
-            "El vale no contiene productos para despachar.",
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    /*
-     * =====================================================
-     * VALIDACIONES PREVIAS
-     * =====================================================
-     */
-
-    for (const detalle of detalles) {
-      if (!detalle.lote?.trim()) {
-        return NextResponse.json(
-          {
-            error:
-              `El producto ${detalle.explosivo} no tiene lote asociado.`,
-            detalle:
-              "Para realizar un despacho automático todos los productos del vale deben tener lote.",
-          },
-          {
-            status: 400,
-          }
-        );
-      }
-
-      const stock = (await db.uno(`
-          SELECT
-            id,
-            explosivo,
-            lote,
-            unidad,
-            stock_actual
-          FROM inventario
-          WHERE explosivo = ?
-            AND lote = ?
-          LIMIT 1
-        `, detalle.explosivo,
-          detalle.lote)) as Stock | undefined;
-
-      if (!stock) {
-        return NextResponse.json(
-          {
-            error:
-              `No existe stock para ${detalle.explosivo}, lote ${detalle.lote}.`,
-          },
-          {
-            status: 409,
-          }
-        );
-      }
-
-      if (
-        Number(stock.stock_actual) <
-        Number(detalle.cantidad)
-      ) {
-        return NextResponse.json(
-          {
-            error:
-              `Stock insuficiente para ${detalle.explosivo}.`,
-            detalle:
-              `Lote ${detalle.lote}: disponible ${stock.stock_actual} ${stock.unidad ?? ""}, solicitado ${detalle.cantidad} ${detalle.unidad ?? ""}.`,
-          },
-          {
-            status: 409,
-          }
-        );
-      }
-    }
-
-    /*
-     * =====================================================
-     * TRANSACCIÓN
-     * =====================================================
-     */
-
-    const ejecutarDespacho = () => db.transaccion(async () => {
-      const movimientosCreados: {
-        registro_uuid: string;
-        explosivo: string;
-        cantidad: number;
-        lote: string;
-        stock_restante: number;
-      }[] = [];
-
-      /*
-       * Bloquea el vale mientras dura la transacción y vuelve a comprobar que
-       * no tenga despacho: dos tablets que despachan el mismo vale a la vez
-       * quedan en fila y la segunda recibe 409.
-       */
-      await db.ejecutar(`UPDATE vales SET actualizado_en = actualizado_en WHERE id = ?`, vale.id);
-      const yaDespachado = (await db.uno<{ total: number }>(
-        `SELECT COUNT(*) AS total FROM movimientos_inventario WHERE vale_id = ? AND tipo_movimiento = 'DESPACHO'`,
-        vale.id
-      ))!;
-      if (yaDespachado.total > 0) {
-        throw new Error("STOCK|Este vale ya tiene un despacho registrado.");
-      }
-
-      for (const detalle of detalles) {
-        const stock = (await db.uno(`
-            SELECT
-              id,
-              stock_actual,
-              unidad
-            FROM inventario
-            WHERE explosivo = ?
-              AND lote = ?
-            LIMIT 1${db.paraActualizar}
-          `, detalle.explosivo,
-            detalle.lote)) as
-          | {
-              id: number;
-              stock_actual: number;
-              unidad: string | null;
-            }
-          | undefined;
-
-        if (!stock) {
-          throw new Error(
-            `STOCK|No existe stock para ${detalle.explosivo}.`
+      const creados: { registro_uuid: string; nro_linea: number; explosivo: string; cantidad: number; lote: string; stock_restante: number }[] = [];
+      for (const l of lineas) {
+        if (!l.lote_id || !l.lote) {
+          throw new ErrorNegocio(
+            400,
+            `El producto ${l.explosivo} no tiene lote asociado.`,
+            "Para realizar un despacho automático todos los productos del vale deben tener lote."
           );
         }
-
-        const stockActual =
-          Number(stock.stock_actual);
-
-        const cantidad =
-          Number(detalle.cantidad);
-
-        if (cantidad > stockActual) {
-          throw new Error(
-            `STOCK|Stock insuficiente para ${detalle.explosivo}.`
+        const saldo = await saldoLote(l.lote_id);
+        if (saldo === null) throw new ErrorNegocio(409, `No existe stock para ${l.explosivo}, lote ${l.lote}.`);
+        const cantidad = Number(l.cantidad);
+        if (saldo < cantidad) {
+          throw new ErrorNegocio(
+            409,
+            `Stock insuficiente para ${l.explosivo}.`,
+            `Lote ${l.lote}: disponible ${saldo} ${l.unidad}, solicitado ${cantidad} ${l.unidad}.`
           );
         }
-
-        const nuevoStock =
-          stockActual - cantidad;
-
-        const movimientoUuid =
-          randomUUID();
-
-        const movimiento = (await db.insertar(`
-            INSERT INTO movimientos_inventario (
-              registro_uuid,
-              fecha,
-              tipo_movimiento,
-              explosivo,
-              cantidad,
-              unidad,
-              lote,
-              vale_id,
-              observacion,
-              proveedor,
-              documento_referencia,
-              responsable,
-              fuente_origen,
-              sincronizado
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `, movimientoUuid,
-            vale.fecha_vale,
-            "DESPACHO",
-            detalle.explosivo,
-            cantidad,
-            detalle.unidad || stock.unidad || null,
-            detalle.lote,
-            vale.id,
-            `Despacho automático asociado al vale ${vale.numero_vale}`,
-            null,
-            vale.numero_vale,
-            body.responsable ||
-              sesion.nombre,
-            "MINEBLAST_APP",
-            0));
-
-        const movimientoId = Number(
-          movimiento
-        );
-
-        /*
-         * Descontar stock.
-         */
-        (await db.ejecutar(`
-          UPDATE inventario
-          SET
-            stock_actual = ?,
-            actualizado_en = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `, nuevoStock,
-          stock.id));
-
-        /*
-         * Cola de sincronización.
-         */
-        (await db.ejecutar(`
-          INSERT INTO sincronizacion (
-            entidad,
-            registro_id,
-            registro_uuid,
-            operacion,
-            estado
-          )
-          VALUES (?, ?, ?, ?, ?)
-        `, "MOVIMIENTO_INVENTARIO",
-          movimientoId,
-          movimientoUuid,
-          "INSERT",
-          "PENDIENTE"));
-
-        movimientosCreados.push({
-          registro_uuid: movimientoUuid,
-          explosivo: detalle.explosivo,
+        const nuevo = saldo - cantidad;
+        const uuid = randomUUID();
+        const movId = await db.insertar(
+          `INSERT INTO movimiento_inventario (registro_uuid, fecha, tipo_movimiento_id, lote_id, cantidad, vale_id, nro_linea,
+                                              usuario_id, responsable, observacion, documento_referencia, fuente_origen, sincronizado)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'MINEBLAST_APP', 0)`,
+          uuid,
+          vale.fecha_vale,
+          DESPACHO,
+          l.lote_id,
           cantidad,
-          lote: detalle.lote!,
-          stock_restante: nuevoStock,
-        });
-      }
-
-      /*
-       * Cambiar estado del vale.
-       */
-      (await db.ejecutar(`
-        UPDATE vales
-        SET
-          estado = 'DESPACHADO',
-          sincronizado = 0,
-          fecha_sincronizacion = NULL,
-          actualizado_en = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `, vale.id));
-
-      /*
-       * Como el vale cambió de estado,
-       * debe volver a sincronizarse.
-       */
-      const colaVale = (await db.ejecutar(`
-          UPDATE sincronizacion
-          SET
-            estado = 'PENDIENTE',
-            intentos = 0,
-            ultimo_error = NULL,
-            sincronizado_en = NULL
-          WHERE entidad = 'VALE'
-            AND registro_uuid = ?
-        `, vale.registro_uuid));
-
-      if (colaVale.cambios === 0) {
-        (await db.ejecutar(`
-          INSERT INTO sincronizacion (
-            entidad,
-            registro_id,
-            registro_uuid,
-            operacion,
-            estado
-          )
-          VALUES (?, ?, ?, ?, ?)
-        `, "VALE",
           vale.id,
-          vale.registro_uuid,
-          "INSERT",
-          "PENDIENTE"));
+          l.nro_linea,
+          sesion.id,
+          body.responsable || sesion.nombre,
+          `Despacho automático asociado al vale ${vale.numero_vale}, línea ${l.nro_linea}`,
+          vale.numero_vale
+        );
+        await fijarSaldo(l.lote_id, nuevo);
+        await db.ejecutar(
+          `UPDATE vale_detalle SET cantidad_despachada = ?, sincronizado = 0, fecha_sincronizacion = NULL WHERE vale_id = ? AND nro_linea = ?`,
+          cantidad,
+          vale.id,
+          l.nro_linea
+        );
+        await encolar("MOVIMIENTO_INVENTARIO", movId, uuid);
+        creados.push({ registro_uuid: uuid, nro_linea: l.nro_linea, explosivo: l.explosivo, cantidad, lote: l.lote, stock_restante: nuevo });
       }
 
-      /*
-       * Auditoría general del despacho.
-       */
-      (await db.ejecutar(`
-        INSERT INTO auditoria (
-          registro_uuid,
-          usuario,
-          accion,
-          entidad,
-          registro_id,
-          detalle
-        )
-        VALUES (?, ?, ?, ?, ?, ?)
-      `, randomUUID(),
+      await db.ejecutar(
+        `UPDATE vale SET estado = 'DESPACHADO', sincronizado = 0, fecha_sincronizacion = NULL, actualizado_en = CURRENT_TIMESTAMP WHERE id = ?`,
+        vale.id
+      );
+      await encolar("VALE", vale.id, vale.registro_uuid);
+      await auditar(
         sesion.usuario,
         "DESPACHO_VALE",
         "VALE",
         vale.id,
-        `Despacho automático del vale ${vale.numero_vale}. Productos despachados: ${detalles.length}.`));
-
-      return movimientosCreados;
+        `Despacho automático del vale ${vale.numero_vale}. Productos despachados: ${creados.length}.`
+      );
+      return creados;
     });
 
-    const movimientos =
-      await ejecutarDespacho();
-
     return NextResponse.json(
       {
-        mensaje:
-          "Despacho realizado correctamente.",
-
-        vale: {
-          id: vale.id,
-          numero_vale: vale.numero_vale,
-          estado: "DESPACHADO",
-          labor: vale.labor,
-        },
-
-        productos_despachados:
-          movimientos.length,
-
+        mensaje: "Despacho realizado correctamente.",
+        vale: { id: vale.id, numero_vale: vale.numero_vale, estado: "DESPACHADO", labor: vale.labor },
+        productos_despachados: movimientos.length,
         movimientos,
-
-        sincronizacion:
-          "PENDIENTE",
+        sincronizacion: "PENDIENTE",
       },
-      {
-        status: 201,
-      }
+      { status: 201 }
     );
-  } catch (error: any) {
-    console.error(
-      "Error realizando despacho:",
-      error
-    );
-
-    const mensaje = String(
-      error?.message ?? ""
-    );
-
-    if (mensaje.startsWith("STOCK|")) {
-      return NextResponse.json(
-        {
-          error:
-            mensaje.split("|")[1] ??
-            "Stock insuficiente.",
-        },
-        {
-          status: 409,
-        }
-      );
+  } catch (error: unknown) {
+    if (error instanceof ErrorNegocio) {
+      return NextResponse.json({ error: error.message, detalle: error.detalle }, { status: error.estado });
     }
-
-    return NextResponse.json(
-      {
-        error:
-          "No fue posible realizar el despacho.",
-        detalle: detalleError(error),
-      },
-      {
-        status: 500,
-      }
-    );
+    console.error("Error realizando despacho:", error);
+    return NextResponse.json({ error: "No fue posible realizar el despacho.", detalle: detalleError(error) }, { status: 500 });
   }
 }

@@ -37,6 +37,27 @@ const mediana = (xs) => {
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
+// Modelo v2 (tablas en singular) o base v11 sin migrar: se lee la que exista.
+const V2 = Boolean(uno(`SELECT 1 AS si FROM sqlite_master WHERE type = 'table' AND name = 'vale'`));
+const T = V2
+  ? {
+      vales: `(SELECT v.id, v.registro_uuid, v.fecha_vale, t.codigo AS turno, l.nombre AS labor, v.supervisor, v.creado_en
+                 FROM vale v JOIN turno t ON t.id = v.turno_id JOIN labor l ON l.id = v.labor_id)`,
+      detalle: `(SELECT d.vale_id, d.cantidad_solicitada AS cantidad, e.nombre AS explosivo, u.codigo AS unidad, lo.codigo_lote AS lote,
+                        d.sincronizado, d.fecha_sincronizacion, d.creado_en
+                   FROM vale_detalle d JOIN explosivo e ON e.id = d.explosivo_id JOIN unidad_medida u ON u.id = e.unidad_id
+                   LEFT JOIN lote lo ON lo.id = d.lote_id)`,
+      despachos: `(SELECT vale_id, creado_en FROM movimiento_inventario WHERE tipo_movimiento_id = 2)`,
+      cola: "cola_envio",
+      conciliaciones: "conciliacion",
+    }
+  : {
+      vales: "vales",
+      detalle: "vale_detalle",
+      despachos: `(SELECT vale_id, creado_en FROM movimientos_inventario WHERE tipo_movimiento = 'DESPACHO')`,
+      cola: "sincronizacion",
+      conciliaciones: "conciliaciones",
+    };
 const percentil = (xs, q) => {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b);
@@ -46,10 +67,10 @@ const r1 = (v) => (v === null || v === undefined ? null : Math.round(v * 10) / 1
 const minutos = (a, b) => (Date.parse(b.replace(" ", "T") + "Z") - Date.parse(a.replace(" ", "T") + "Z")) / 60000;
 
 // Vales del período (fecha del vale, calendario local)
-const vales = todos(`SELECT * FROM vales WHERE fecha_vale BETWEEN ? AND ? ORDER BY id`, DESDE, HASTA);
+const vales = todos(`SELECT * FROM ${T.vales} x WHERE fecha_vale BETWEEN ? AND ? ORDER BY id`, DESDE, HASTA);
 const ids = vales.map((v) => v.id);
 const enIds = ids.length ? `(${ids.join(",")})` : "(-1)";
-const detalle = todos(`SELECT * FROM vale_detalle WHERE vale_id IN ${enIds}`);
+const detalle = todos(`SELECT * FROM ${T.detalle} x WHERE vale_id IN ${enIds}`);
 const porVale = new Map();
 for (const d of detalle) (porVale.get(d.vale_id) || porVale.set(d.vale_id, []).get(d.vale_id)).push(d);
 
@@ -67,7 +88,7 @@ const completos = vales.filter(completo).length;
 // Ciclo solicitud → despacho
 const despachos = todos(
   `SELECT v.id, v.creado_en AS creado, MIN(m.creado_en) AS despachado
-     FROM vales v JOIN movimientos_inventario m ON m.vale_id = v.id AND m.tipo_movimiento = 'DESPACHO'
+     FROM ${T.vales} v JOIN ${T.despachos} m ON m.vale_id = v.id
     WHERE v.id IN ${enIds} GROUP BY v.id`
 );
 const ciclos = despachos.map((d) => minutos(d.creado, d.despachado)).filter((x) => x >= 0);
@@ -75,12 +96,12 @@ const ciclos = despachos.map((d) => minutos(d.creado, d.despachado)).filter((x) 
 // Envío a la central (oportunidad del dato)
 const lineasEnviadas = detalle.filter((d) => d.sincronizado === 1 && d.fecha_sincronizacion);
 const demoras = lineasEnviadas.map((d) => minutos(d.creado_en, d.fecha_sincronizacion.replace("T", " ").replace(/\..*$/, "").replace("Z", ""))).filter((x) => x >= 0);
-const cola = uno(`SELECT COUNT(*) n FROM sincronizacion WHERE estado <> 'SINCRONIZADO' AND date(creado_en) BETWEEN ? AND ?`, DESDE, HASTA).n;
-const reintentos = uno(`SELECT COUNT(*) n FROM sincronizacion WHERE intentos > 1 AND date(creado_en) BETWEEN ? AND ?`, DESDE, HASTA).n;
-const duplicados = uno(`SELECT COUNT(*) n FROM (SELECT registro_uuid FROM sincronizacion GROUP BY entidad, registro_uuid, operacion HAVING COUNT(*) > 1)`).n;
+const cola = uno(`SELECT COUNT(*) n FROM ${T.cola} WHERE estado <> 'SINCRONIZADO' AND date(creado_en) BETWEEN ? AND ?`, DESDE, HASTA).n;
+const reintentos = uno(`SELECT COUNT(*) n FROM ${T.cola} WHERE intentos > 1 AND date(creado_en) BETWEEN ? AND ?`, DESDE, HASTA).n;
+const duplicados = uno(`SELECT COUNT(*) n FROM (SELECT registro_uuid FROM ${T.cola} GROUP BY entidad, registro_uuid, operacion HAVING COUNT(*) > 1)`).n;
 
 // K05 / K06 Conciliación
-const conc = todos(`SELECT * FROM conciliaciones WHERE fecha BETWEEN ? AND ?`, DESDE, HASTA);
+const conc = todos(`SELECT * FROM ${T.conciliaciones} WHERE fecha BETWEEN ? AND ?`, DESDE, HASTA);
 const sinDif = conc.filter((c) => Math.abs(c.diferencia) < 1e-9).length;
 const difAbs = conc.reduce((s, c) => s + Math.abs(c.diferencia), 0);
 const ajustadas = conc.filter((c) => c.ajuste_generado === 1).length;
@@ -89,7 +110,7 @@ const ajustadas = conc.filter((c) => c.ajuste_generado === 1).length;
 const usuariosActivos = uno(`SELECT COUNT(DISTINCT usuario) n FROM auditoria WHERE accion = 'LOGIN' AND date(fecha) BETWEEN ? AND ?`, DESDE, HASTA).n;
 const loginsFallidos = uno(`SELECT COUNT(*) n FROM auditoria WHERE accion IN ('LOGIN_FALLIDO','LOGIN_BLOQUEADO') AND date(fecha) BETWEEN ? AND ?`, DESDE, HASTA).n;
 const eventos = uno(`SELECT COUNT(*) n FROM auditoria WHERE date(fecha) BETWEEN ? AND ?`, DESDE, HASTA).n;
-const porDia = todos(`SELECT fecha_vale AS dia, COUNT(*) n FROM vales WHERE fecha_vale BETWEEN ? AND ? GROUP BY fecha_vale ORDER BY 1`, DESDE, HASTA);
+const porDia = todos(`SELECT fecha_vale AS dia, COUNT(*) n FROM ${T.vales} x WHERE fecha_vale BETWEEN ? AND ? GROUP BY fecha_vale ORDER BY 1`, DESDE, HASTA);
 
 // Disponibilidad (monitor)
 const archivoMonitor = path.join(path.dirname(BASE), "piloto", "disponibilidad.jsonl");

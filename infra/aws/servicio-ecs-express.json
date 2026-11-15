@@ -15,6 +15,7 @@
       { "name": "MINEBLAST_MFA_ROLES", "value": "SUPERVISOR,ADMINISTRADOR" },
       { "name": "MINEBLAST_OMITIR_DDL", "value": "1" },
       { "name": "MINEBLAST_ZONA_HORARIA", "value": "America/Santiago" },
+      { "name": "MINEBLAST_PROXIES_CONFIABLES", "value": "1" },
       { "name": "DATABRICKS_SERVER_HOSTNAME", "value": "dbc-ea1ad31e-4ac2.cloud.databricks.com" },
       { "name": "DATABRICKS_HTTP_PATH", "value": "/sql/1.0/warehouses/84ac3b16f41a8b1f" },
       { "name": "MINEBLAST_URL_PUBLICA", "value": "https://REEMPLAZAR-CON-LA-URL-DEL-SERVICIO" }

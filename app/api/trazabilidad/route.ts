@@ -2,10 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { requerirPermiso } from "@/lib/autorizacion";
 import { queryDatabricks } from "@/lib/databricks";
 
-function sqlTexto(valor: string) {
-  return `'${valor.replace(/'/g, "''")}'`;
-}
-
 export async function GET(request: NextRequest) {
   const { respuesta: denegado } = await requerirPermiso(request, "VER_DASHBOARD", "VER_VALES");
   if (denegado) return denegado;
@@ -18,7 +14,7 @@ export async function GET(request: NextRequest) {
 
     if (numeroVale) {
       where = `
-        WHERE numero_vale = ${sqlTexto(numeroVale)}
+        WHERE numero_vale = :numero_vale
       `;
     }
 
@@ -27,7 +23,7 @@ export async function GET(request: NextRequest) {
       FROM mineblast.analytics.vw_trazabilidad_vales
       ${where}
       ORDER BY fecha_vale DESC
-    `);
+    `, numeroVale ? { numero_vale: numeroVale } : undefined);
 
     return NextResponse.json({
       datos: rows,

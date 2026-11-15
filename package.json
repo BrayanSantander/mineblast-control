@@ -8,10 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "prueba:dw": "node scripts/pruebas-dw/ejecutar.mjs",
+    "prueba:io": "node scripts/pruebas-io/ejecutar.mjs",
     "piloto:kpi": "node scripts/piloto/kpi-piloto.mjs",
     "piloto:monitor": "node scripts/piloto/monitor.mjs",
     "piloto:respaldo": "node scripts/piloto/respaldo.mjs",
     "prueba:unitarias": "node scripts/pruebas-unitarias/ejecutar.mjs",
+    "prueba:api": "node scripts/pruebas-api/ejecutar.mjs",
     "db:migrar": "node scripts/migrar-sqlite-a-postgres.mjs",
     "db:esquema": "node scripts/crear-esquema.mjs"
   },

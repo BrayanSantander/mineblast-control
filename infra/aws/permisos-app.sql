@@ -21,6 +21,13 @@ REVOKE UPDATE, DELETE, TRUNCATE ON auditoria FROM mineblast_app;
 -- La cabeza de la cadena de sellos solo la escribe el disparador (SECURITY DEFINER).
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON auditoria_cadena FROM mineblast_app;
 
--- 5. Comprobación: debe devolver solo SELECT e INSERT para auditoria.
+-- 5. Modelo v2: el kárdex y los documentos no se borran (se corrigen con un nuevo movimiento),
+--    y los catálogos fijos los mantiene solo el usuario maestro (siembra de lib/esquema.ts).
+REVOKE DELETE, TRUNCATE ON vale, vale_detalle, movimiento_inventario, conciliacion, existencia, lote, cola_envio
+  FROM mineblast_app;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON rol, permiso, rol_permiso, unidad_medida, familia_explosivo,
+  explosivo, turno, tipo_movimiento FROM mineblast_app;
+
+-- 6. Comprobación: debe devolver solo SELECT e INSERT para auditoria.
 SELECT privilege_type FROM information_schema.role_table_grants
  WHERE grantee = 'mineblast_app' AND table_name = 'auditoria';
