@@ -13,7 +13,7 @@
  *   - Puppeteer sin tocar package-lock:  npm install --no-save puppeteer
  *
  * Uso:
- *   node scripts/pruebas-e2e/recorrido.mjs [--url http://localhost:3000] [--clave mineblast123] [--visible]
+ *   node scripts/pruebas-e2e/recorrido.mjs [--url http://localhost:3000] --clave <clave> [--visible]
  *
  * Deja capturas y un resumen en scripts/pruebas-e2e/resultados/<fecha-hora>/.
  * Escribe datos de prueba (prefijo E2E-): no lo ejecute contra una base real.
@@ -29,7 +29,8 @@ const arg = (n, d) => {
   return i > 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith("--") ? process.argv[i + 1] : d;
 };
 const URL_BASE = (arg("url", process.env.E2E_URL || "http://localhost:3000") || "").replace(/\/$/, "");
-const CLAVE = arg("clave", process.env.E2E_CLAVE || "mineblast123");
+const CLAVE = arg("clave", process.env.E2E_CLAVE);
+if (!CLAVE) { console.error("Indique la clave de las cuentas: --clave ... o E2E_CLAVE."); process.exit(2); }
 const VISIBLE = process.argv.includes("--visible");
 
 const require = createRequire(path.join(AQUI, "..", "..", "package.json"));

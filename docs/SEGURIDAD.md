@@ -69,6 +69,7 @@ se verifican. Referencias: OWASP ASVS 4.0 (nivel 2), OWASP Top 10 2021, NIST SP 
 
 | Control | Implementación | Prueba |
 |---|---|---|
+| Sin clave inicial fija | Las cuentas iniciales usan `MINEBLAST_PASSWORD_INICIAL` o una clave aleatoria por cuenta mostrada una vez, siempre con cambio obligatorio; la clave publicada del prototipo obliga a cambiarla en bases antiguas | PA36 |
 | Separación de funciones en el ajuste | Quien registró la conciliación no puede autorizar su ajuste (403 `SEPARACION_FUNCIONES`); un ajuste por conciliación (`AJUSTE_DUPLICADO`) y re-verificación del saldo | PA26, PA28 |
 | Responsable tomado de la sesión | Despacho, devolución, conciliación y ajuste registran como responsable a la persona autenticada; un nombre escrito a mano solo queda como observación | PA33 |
 | Estados del vale en el servidor | Anular (solo PENDIENTE, con motivo; el jefe solo los propios) y cerrar (solo DESPACHADO); un vale cerrado no admite devoluciones | PA31, PA32 |

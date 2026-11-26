@@ -22,7 +22,7 @@ cp .env.example .env.local     # definir MINEBLAST_SESSION_SECRET
 npm run dev                    # http://localhost:3000
 ```
 
-La primera vez que arranca, la aplicación crea las tablas (en `data/mineblast.db`, o en PostgreSQL si existe `DATABASE_URL`) y, en desarrollo, estas cuentas iniciales (en producción solo se crea `admin`, con la clave de `MINEBLAST_PASSWORD_INICIAL` y cambio obligatorio):
+La primera vez que arranca, la aplicación crea las tablas (en `data/mineblast.db`, o en PostgreSQL si existe `DATABASE_URL`) y, en desarrollo, estas cuentas iniciales (en producción solo se crea `admin`):
 
 | Usuario | Rol | Pantalla de inicio |
 |---|---|---|
@@ -31,7 +31,13 @@ La primera vez que arranca, la aplicación crea las tablas (en `data/mineblast.d
 | `supervisor` | Supervisor de operaciones | Panel ejecutivo |
 | `admin` | Administrador del sistema | Usuarios y roles |
 
-Todas usan la contraseña `MINEBLAST_PASSWORD_INICIAL` (por defecto `mineblast123`). Las cuentas nuevas se crean desde **Usuarios y roles** (ver «Cuentas y claves temporales»).
+**No existe una contraseña fija.** Si `MINEBLAST_PASSWORD_INICIAL` está definida (12 caracteres o más; obligatoria en
+producción) se usa esa; si no, el sistema genera una clave aleatoria distinta para cada cuenta y la muestra **una sola
+vez** en la consola del servidor. En ambos casos cada persona debe fijar su propia contraseña en el primer ingreso.
+Una base creada con una versión anterior que aún tenga la clave del prototipo publicada en la documentación v11 obliga
+a cambiarla en el siguiente ingreso (queda en la auditoría como `CAMBIO_OBLIGADO`). Las cuentas nuevas se crean desde
+**Usuarios y roles** (ver «Cuentas y claves temporales»). La lista de usuarios de prueba en la pantalla de acceso
+(`NEXT_PUBLIC_MINEBLAST_CUENTAS_DEMO=1`) nunca aparece en producción y conviene dejarla apagada en la presentación.
 
 ## Cuentas y claves temporales
 
@@ -100,9 +106,9 @@ Resumen (detalle y referencias OWASP/NIST/ISO 27001 en [docs/SEGURIDAD.md](docs/
 
 ```bash
 npm run prueba:unitarias        # 17 pruebas: seguridad (TOTP RFC 6238, cifrado, hash, política, entradas), límites, traducción SQL
-npm run prueba:api              # 35 pruebas (PA01–PA35) de la API v2 sobre una SQLite temporal; PostgreSQL con
+npm run prueba:api              # 36 pruebas (PA01–PA36) de la API v2 sobre una SQLite temporal; PostgreSQL con
                                 #   DATABASE_URL=... MINEBLAST_PRUEBAS_BD_DESECHABLE=1
-npm run prueba:e2e              # 18 pruebas (E01–E18) en Chrome con la app corriendo (requiere puppeteer:
+npm run prueba:e2e -- --clave … # 18 pruebas (E01–E18) en Chrome con la app corriendo (requiere puppeteer:
                                 #   npm install --no-save puppeteer); incluye desconexión real del navegador
 npm run prueba:dw               # IT01–IT12 contra Databricks (dw y dw_v2) — requiere credenciales reales
 npm run prueba:io               # IO01–IO10 interoperabilidad AWS ↔ Databricks (ver docs/GUIA_PUESTA_EN_MARCHA.md)
@@ -115,7 +121,7 @@ Databricks real y AWS no se han ejecutado en esta revisión (bloqueadas por falt
 ### Datos de demostración (ES3)
 
 ```bash
-npm run demo:datos                          # crea ./data-demo con lotes, vales DEMO-01xx y conciliaciones
+npm run demo:datos                          # crea ./data-demo y muestra UNA VEZ la clave aleatoria de las cuentas
 MINEBLAST_DATA_DIR=data-demo npm run dev    # levanta la app sobre esa base
 ```
 

@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
+import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
@@ -35,10 +36,20 @@ await build({
   alias: { "@": proyecto }, logLevel: "error",
 });
 const NODE_PATH = [path.join(proyecto, "node_modules"), process.env.NODE_PATH].filter(Boolean).join(path.delimiter);
+// Sin clave fija: la indicada en MINEBLAST_DEMO_CLAVE o una aleatoria que se muestra una sola vez.
+const clave = process.env.MINEBLAST_DEMO_CLAVE || `Demo-${randomBytes(9).toString("base64url")}`;
+if ([...clave].length < 12) { console.error("MINEBLAST_DEMO_CLAVE debe tener al menos 12 caracteres."); process.exit(2); }
 const r = spawnSync(process.execPath, [salida], {
   stdio: "inherit",
-  env: { ...process.env, NODE_PATH, NODE_ENV: process.env.NODE_ENV || "development", ...(datos ? { MINEBLAST_DATA_DIR: datos } : {}) },
+  env: {
+    ...process.env, NODE_PATH, NODE_ENV: process.env.NODE_ENV || "development",
+    MINEBLAST_DEMO_CLAVE: clave, MINEBLAST_PASSWORD_INICIAL: clave, MINEBLAST_CUENTAS_PRUEBA: "1",
+    ...(datos ? { MINEBLAST_DATA_DIR: datos } : {}),
+  },
 });
 fs.rmSync(tmp, { recursive: true, force: true });
 if (r.status === 0 && datos) console.log(`\nBase de demostración: ${datos}\nInicie la aplicación con:  MINEBLAST_DATA_DIR=${path.relative(proyecto, datos) || "."} npm run dev`);
+if (r.status === 0 && !process.env.MINEBLAST_DEMO_CLAVE) {
+  console.log(`\nClave de las cuentas de demostración (anótela; no se guarda ni se vuelve a mostrar): ${clave}`);
+}
 process.exit(r.status ?? 1);

@@ -64,7 +64,8 @@ const ANIO = Number(arg("anio", hoy.getFullYear()));
 const MES = Number(arg("mes", hoy.getMonth() + 1));
 const URL_BASE = arg("url", "http://localhost:3000");
 const USUARIO = arg("usuario", process.env.MINEBLAST_USUARIO || "supervisor");
-const PASSWORD = arg("password", process.env.MINEBLAST_PASSWORD || "mineblast123");
+const PASSWORD = arg("password", process.env.MINEBLAST_PASSWORD);
+if (!PASSWORD) { console.error("Indique la clave: --password ... o MINEBLAST_PASSWORD."); process.exit(2); }
 const REPETICIONES = Number(arg("repeticiones", "30"));
 const SIN_PIPELINE = bandera("sin-pipeline");
 const TOL = 0.01;

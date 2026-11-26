@@ -34,6 +34,7 @@ import * as verificar from "../../app/api/auditoria/verificar/route";
 import * as adminUsuarios from "../../app/api/admin/usuarios/route";
 import * as password from "../../app/api/auth/password/route";
 import { db } from "../../lib/db";
+import { hashPassword } from "../../lib/seguridad";
 import { ipCliente } from "../../lib/ip-cliente";
 
 const BASE = "http://localhost:3000";
@@ -59,7 +60,7 @@ class Cliente {
     if (sc && sc.includes("=")) this.cookie = sc.split(";")[0];
     return { status: res.status, json: await res.json().catch(() => null) };
   }
-  async entrar(password = "mineblast123") {
+  async entrar(password = process.env.MINEBLAST_PASSWORD_INICIAL!) {
     const r = await this.llamar(login as unknown as Modulo, "POST", "/api/auth/login", { usuario: this.usuario, password });
     assert.equal(r.status, 200, `login ${this.usuario}: ${JSON.stringify(r.json)}`);
     return r;
@@ -573,4 +574,25 @@ test("PA35 clasificación del origen: operacional, sintético, mixto y sin datos
   assert.equal(mix.lineas_sinteticas, 3); // sin clasificar cuenta como no operacional
   assert.equal(resumirOrigen([]).clasificacion, "SIN_DATOS");
   assert.equal(resumirOrigen(null).clasificacion, "SIN_DATOS");
+});
+
+/* ------------------------------------------------------------------ */
+/* PA36 · Clave pública del prototipo                                  */
+/* ------------------------------------------------------------------ */
+
+test("PA36 una cuenta con la clave pública del prototipo solo puede usarse para fijar una nueva", async () => {
+  // Simula una base creada con la versión anterior, cuya clave figuraba en la documentación.
+  await db.ejecutar(`UPDATE usuario SET password_hash = ?, debe_cambiar_password = 0 WHERE usuario = 'polvorin'`, hashPassword("mineblast123"));
+  const p = new Cliente("polvorin");
+  await p.entrar("mineblast123");
+  const r = await p.llamar(M(inventario), "GET", "/api/inventario");
+  assert.equal(r.status, 403, JSON.stringify(r.json));
+  assert.equal(r.json.codigo, "CAMBIO_PASSWORD");
+  const fila = await db.uno<{ debe_cambiar_password: number }>(`SELECT debe_cambiar_password FROM usuario WHERE usuario = 'polvorin'`);
+  assert.equal(fila?.debe_cambiar_password, 1);
+  const aud = await db.uno<{ n: number }>(`SELECT COUNT(*) AS n FROM auditoria WHERE accion = 'CAMBIO_OBLIGADO' AND usuario = 'polvorin'`);
+  assert.ok(Number(aud?.n) >= 1, "queda en la auditoría");
+  // No se puede volver a fijar la misma clave.
+  const mismo = await p.llamar(M(password), "POST", "/api/auth/password", { actual: "mineblast123", nueva: "mineblast123", confirmacion: "mineblast123" });
+  assert.equal(mismo.status, 400, JSON.stringify(mismo.json));
 });

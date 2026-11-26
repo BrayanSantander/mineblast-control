@@ -143,6 +143,9 @@ async function registrarFallo(fila: FilaUsuario, motivo: string): Promise<Result
  * código TOTP. Un código incorrecto cuenta como intento fallido, igual que
  * una contraseña incorrecta, para que no se pueda adivinar por fuerza bruta.
  */
+/* Claves que fueron públicas (documentación del prototipo v11). */
+const CLAVES_DEL_PROTOTIPO = ["mineblast123"];
+
 export async function autenticar(usuario: string, password: string, codigo?: string): Promise<ResultadoLogin> {
   const fila = await buscarPorUsuario(usuario);
 
@@ -200,6 +203,13 @@ export async function autenticar(usuario: string, password: string, codigo?: str
     ahoraIso(),
     fila.id
   );
+
+  // Clave pública del prototipo (bases creadas con versiones anteriores): sirve solo para fijar una nueva.
+  if (fila.debe_cambiar_password !== 1 && CLAVES_DEL_PROTOTIPO.includes(password)) {
+    await db.ejecutar(`UPDATE usuario SET debe_cambiar_password = 1, actualizado_en = ? WHERE id = ?`, ahoraIso(), fila.id);
+    await registrarAuditoria(fila.usuario, "CAMBIO_OBLIGADO", "SESION", null, "Ingreso con la clave pública del prototipo: debe fijar una nueva");
+    fila.debe_cambiar_password = 1;
+  }
 
   // Hash con parámetros antiguos: se recalcula con los vigentes ahora que se conoce la clave.
   if (necesitaRehash(fila.password_hash)) {

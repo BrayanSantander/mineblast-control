@@ -4,8 +4,9 @@ Guía para presentar el sistema ante la comisión. Todo lo que se muestra es **f
 sintéticos de demostración**, marcados como tales en la base (`fuente_origen = SINTETICO_DEMO`), en el panel y en el
 reporte. No se presentan como operación real de Mina Tránsito.
 
-> Las claves de esta guía son las **iniciales de desarrollo** (`MINEBLAST_PASSWORD_INICIAL`, por defecto
-> `mineblast123`). No son credenciales reales y no existen en producción, donde solo se crea `admin` con clave propia.
+> **Claves:** no hay una clave fija ni publicada. `npm run demo:datos` genera una clave aleatoria para las cuentas de
+> demostración y la muestra **una sola vez**; anótela en papel, no la proyecte ni la deje en la presentación. Deje
+> apagada la lista de usuarios de prueba (`NEXT_PUBLIC_MINEBLAST_CUENTAS_DEMO`).
 
 ---
 
@@ -14,13 +15,13 @@ reporte. No se presentan como operación real de Mina Tránsito.
 | Paso | Comando o acción | Verificación |
 |---|---|---|
 | 1 | `npm ci` y `npm run build` | Compila sin errores |
-| 2 | `npm run prueba:unitarias` y `npm run prueba:api` | 17/17 y 35/35 aprobadas (guarde la salida) |
-| 3 | `npm run demo:datos` | Crea `data-demo/` con 7 vales, 21 movimientos y 3 conciliaciones sintéticos |
+| 2 | `npm run prueba:unitarias` y `npm run prueba:api` | 17/17 y 36/36 aprobadas (guarde la salida) |
+| 3 | `npm run demo:datos` | Crea `data-demo/` con 7 vales, 21 movimientos y 3 conciliaciones sintéticos, y muestra la clave de las cuentas (anótela) |
 | 4 | Iniciar: `MINEBLAST_DATA_DIR=data-demo npm run dev` (PowerShell: `$env:MINEBLAST_DATA_DIR="data-demo"; npm run dev`) | http://localhost:3000 abre el acceso |
 | 5 | Databricks: `.env.local` con `DATABRICKS_SERVER_HOSTNAME`, `DATABRICKS_HTTP_PATH` y credencial; scripts `databricks/03_operacional_v2.sql` ejecutado | `/api/analytics/estado` responde `disponible: true` |
 | 6 | Encender el SQL Warehouse 10 minutos antes (arranque en frío de hasta 3 min) | Panel ejecutivo muestra cifras |
 | 7 | Abrir una vez, **con red**, Nuevo vale e Inventario con cada cuenta | El service worker guarda las pantallas para el modo sin conexión |
-| 8 | (Opcional) `npm install --no-save puppeteer` y `npm run prueba:e2e` con la app corriendo sobre una base nueva | 18/18 aprobadas; capturas en `scripts/pruebas-e2e/resultados/` |
+| 8 | (Opcional) `npm install --no-save puppeteer` y `npm run prueba:e2e -- --clave <clave>` con la app corriendo sobre una base nueva | 18/18 aprobadas; capturas en `scripts/pruebas-e2e/resultados/` |
 
 Tenga abiertos de antemano, en pestañas: la app (cuatro ventanas de incógnito o perfiles, una por rol), el
 **Catalog Explorer** de Databricks en `mineblast.operacional.vales` y la carpeta de evidencias de pruebas.

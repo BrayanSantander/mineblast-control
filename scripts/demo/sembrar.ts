@@ -28,7 +28,8 @@ import * as ajustar from "../../app/api/conciliacion/ajustar/route";
 import { db } from "../../lib/db";
 
 const BASE = "http://localhost:3000";
-const CLAVE = process.env.MINEBLAST_DEMO_CLAVE || "mineblast123";
+const CLAVE = process.env.MINEBLAST_DEMO_CLAVE;
+if (!CLAVE) throw new Error("Ejecute la siembra con «npm run demo:datos» (define la clave de las cuentas).");
 type Modulo = Record<string, (r: NextRequest) => Promise<Response>>;
 const M = (m: unknown) => m as Modulo;
 

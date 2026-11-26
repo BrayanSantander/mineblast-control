@@ -24,6 +24,7 @@
  * los datos al modelo v2 y deja las tablas antiguas renombradas *_v11.
  */
 
+import { randomBytes } from "node:crypto";
 import { hashPassword } from "@/lib/seguridad";
 import type { BaseDatos } from "@/lib/db";
 import { FAMILIAS, LOTE_SIN_CODIGO, PRODUCTOS, SECTOR_SIN_NOMBRE, TIPOS_MOVIMIENTO, TURNOS, UNIDADES } from "@/lib/catalogo";
@@ -695,10 +696,20 @@ async function migrarDesdeV11(db: BaseDatos, d: D) {
 }
 
 /*
- * Cuentas iniciales. En desarrollo se crean las cuatro de demostración con
- * la clave del prototipo. En producción solo se crea el administrador, con
- * la clave de MINEBLAST_PASSWORD_INICIAL (obligatoria) y cambio forzado.
+ * Cuentas iniciales. No existe una clave fija: se usa MINEBLAST_PASSWORD_INICIAL
+ * (mínimo 12 caracteres; obligatoria en producción) o, en desarrollo, una clave
+ * aleatoria distinta por cuenta que se muestra una sola vez en la consola del
+ * servidor. Toda cuenta inicial debe cambiar su clave al primer ingreso, salvo
+ * en pruebas automáticas (MINEBLAST_CUENTAS_PRUEBA=1, rechazado en producción).
+ * En producción solo se crea el administrador.
  */
+function claveInicialAleatoria(): string {
+  const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  const bytes = randomBytes(16);
+  const c = [...bytes].map((b) => alfabeto[b % alfabeto.length]).join("");
+  return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8, 12)}-${c.slice(12, 16)}`;
+}
+
 const CUENTAS_INICIALES = [
   { id: "USR-001", usuario: "jefeturno", nombre: "Jefe de Turno Demo", cargo: "Jefe de Turno", rol: "JEFE_TURNO" },
   { id: "USR-002", usuario: "polvorin", nombre: "Encargado Polvorín Demo", cargo: "Encargado de Polvorín", rol: "POLVORIN" },
@@ -748,15 +759,19 @@ export async function inicializarEsquema(db: BaseDatos) {
 
     const produccion = process.env.NODE_ENV === "production";
     const inicial = process.env.MINEBLAST_PASSWORD_INICIAL;
-    if (produccion && (!inicial || inicial.length < 12)) {
+    if ((produccion && !inicial) || (inicial !== undefined && [...inicial].length < 12)) {
       console.error(
-        "[MineBlast] Base sin usuarios: defina MINEBLAST_PASSWORD_INICIAL (mínimo 12 caracteres) para crear el administrador inicial."
+        "[MineBlast] Base sin usuarios: defina MINEBLAST_PASSWORD_INICIAL (mínimo 12 caracteres) para crear las cuentas iniciales."
       );
       return;
     }
+    const sinCambio = !produccion && process.env.MINEBLAST_CUENTAS_PRUEBA === "1";
     const cuentas = produccion ? CUENTAS_INICIALES.filter((c) => c.rol === "ADMINISTRADOR") : CUENTAS_INICIALES;
+    const generadas: { usuario: string; clave: string }[] = [];
     await db.transaccion(async () => {
       for (const c of cuentas) {
+        const clave = inicial || claveInicialAleatoria();
+        if (!inicial) generadas.push({ usuario: c.usuario, clave });
         await db.ejecutar(
           `INSERT INTO usuario (id, usuario, nombre, cargo, rol, password_hash, debe_cambiar_password) VALUES (?, ?, ?, ?, ?, ?, ?)`,
           c.id,
@@ -764,10 +779,17 @@ export async function inicializarEsquema(db: BaseDatos) {
           c.nombre,
           c.cargo,
           c.rol,
-          hashPassword(inicial || "mineblast123"),
-          produccion ? 1 : 0
+          hashPassword(clave),
+          sinCambio ? 0 : 1
         );
       }
     });
+    if (generadas.length > 0) {
+      console.warn(
+        "[MineBlast] Cuentas iniciales creadas con claves aleatorias de un solo uso (se muestran solo esta vez; " +
+          "cada persona debe cambiarla al primer ingreso):\n" +
+          generadas.map((g) => `    ${g.usuario.padEnd(12)} ${g.clave}`).join("\n")
+      );
+    }
   });
 }

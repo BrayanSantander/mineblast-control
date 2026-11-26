@@ -22,7 +22,8 @@ import { fileURLToPath } from "node:url";
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i > 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith("--") ? process.argv[i + 1] : d; };
 const U = (arg("url", "http://localhost:3000") || "").replace(/\/$/, "");
-const CLAVE = arg("clave", process.env.MINEBLAST_DEMO_CLAVE || "mineblast123");
+const CLAVE = arg("clave", process.env.MINEBLAST_DEMO_CLAVE);
+if (!CLAVE) { console.error("Indique la clave de las cuentas: --clave ... o MINEBLAST_DEMO_CLAVE."); process.exit(2); }
 const require = createRequire(path.join(AQUI, "..", "..", "package.json"));
 let puppeteer;
 try { puppeteer = require(process.env.PUPPETEER_PATH || "puppeteer"); } catch { console.error("Falta Puppeteer:  npm install --no-save puppeteer"); process.exit(2); }

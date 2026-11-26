@@ -17,10 +17,10 @@ Ningún resultado de esta tabla proviene de Databricks real ni de AWS.
 | N.º | Suite | Comando | Pruebas | Aprobadas | Fallidas | Bloqueadas | Entorno |
 |---|---|---|---|---|---|---|---|
 | 01 | Unitarias (seguridad, límites, traducción SQL) | `npm run prueba:unitarias` | 17 | 17 | 0 | 0 | C |
-| 02 | API sobre SQLite | `npm run prueba:api` | 35 | 35 | 0 | 0 | C |
-| 03 | API sobre PostgreSQL 16 | `DATABASE_URL=… MINEBLAST_PRUEBAS_BD_DESECHABLE=1 npm run prueba:api` | 35 | 35 | 0 | 0 | C |
+| 02 | API sobre SQLite | `npm run prueba:api` | 36 | 36 | 0 | 0 | C |
+| 03 | API sobre PostgreSQL 16 | `DATABASE_URL=… MINEBLAST_PRUEBAS_BD_DESECHABLE=1 npm run prueba:api` | 36 | 36 | 0 | 0 | C |
 | 04 | Migración de una base v11 real → v2 → PostgreSQL | `npm run db:migrar -- base_v11.db` | 21 tablas | 21 | 0 | 0 | C |
-| 05 | API sobre la base migrada con el usuario de mínimo privilegio (`mineblast_app`, `MINEBLAST_OMITIR_DDL=1`) | ídem 03 | 35 | 35 | 0 | 0 | C |
+| 05 | API sobre la base migrada con el usuario de mínimo privilegio (`mineblast_app`, `MINEBLAST_OMITIR_DDL=1`) | ídem 03 | 35 | 35 | 0 | 0 | C (sobre 1bb688c; PA36 no se repitió en este entorno) |
 | 06 | Carga del DW v2 sobre PostgreSQL con los envíos reales de la app | `python3 scripts/pruebas-dw-v2/probar_carga_postgres.py` | 18 | 18 | 0 | 0 | C |
 | 07 | Compilación de las 12 pantallas | arnés (esbuild + Tailwind 4) | 12 | 12 | 0 | 0 | C |
 | 08 | Recorrido E2E en Chrome, por rol, con prueba sin conexión real | `npm run prueba:e2e` | 18 | 18 | 0 | 0 | C (arnés) |
@@ -32,7 +32,7 @@ Ningún resultado de esta tabla proviene de Databricks real ni de AWS.
 | — | Interoperabilidad AWS ↔ Databricks IO01–IO10 | `npm run prueba:io` | 10 | — | — | **10** | Requiere el despliegue en AWS |
 | — | Build, tipos completos y ESLint | `npm run build`, `npx tsc --noEmit`, `npm run lint` | 3 | — | — | **3** | Solo en A |
 
-Las 17 unitarias, las 35 de API y las 18 E2E no se cuentan dos veces: cada suite verifica una capa distinta (funciones,
+Las 17 unitarias, las 36 de API y las 18 E2E no se cuentan dos veces: cada suite verifica una capa distinta (funciones,
 rutas HTTP, pantallas en el navegador). El arnés P01–P43 de la versión v11 no se volvió a ejecutar y no se suma aquí.
 
 ## 3. Detalle por tipo de prueba
@@ -59,6 +59,7 @@ rutas HTTP, pantallas en el navegador). El arnés P01–P43 de la versión v11 n
 | PA31–PA32 | Anular (pendiente, con motivo, dueño o supervisor) y cerrar (despachado, sin devoluciones después) | Conforme |
 | PA33 | Responsable = persona de la sesión; trazabilidad completa del despacho (explosivo, lote, quién, cuándo, labor) | Conforme |
 | PA34–PA35 | Origen del dato en panel y reporte; año y mes no enteros no llegan al SQL; clasificación | Conforme (simulador) |
+| PA36 | Una cuenta con la clave pública del prototipo solo sirve para fijar una nueva; queda `CAMBIO_OBLIGADO` en la auditoría y no puede reutilizarla | Conforme |
 
 ### Navegador (E2E, entorno C con el arnés)
 

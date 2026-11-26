@@ -4,6 +4,7 @@
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
@@ -44,6 +45,9 @@ const env = {
   MINEBLAST_DATA_DIR: datos,
   MINEBLAST_DATABRICKS_SIMULADO: "1",
   MINEBLAST_SESSION_SECRET: process.env.MINEBLAST_SESSION_SECRET || "secreto-de-prueba-api-0123456789abcdef0123",
+  // Cada ejecución usa una clave aleatoria; no hay clave fija en el código.
+  MINEBLAST_PASSWORD_INICIAL: `Prueba-${randomBytes(9).toString("base64url")}`,
+  MINEBLAST_CUENTAS_PRUEBA: "1",
 };
 const reporte = process.argv.includes("--tap") ? "tap" : "spec";
 const r = spawnSync(process.execPath, ["--test", `--test-reporter=${reporte}`, salida], { stdio: "inherit", cwd: tmp, env });

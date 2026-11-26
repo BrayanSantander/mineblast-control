@@ -17,7 +17,7 @@ están en `REPORTE_PRUEBAS_ES3.md`; el recorrido de la demostración, en `DEMO_E
 
 | Requisito | Funcionalidad | Evidencia | Prueba | Estado | Riesgo pendiente |
 |---|---|---|---|---|---|
-| Flujo pantalla → API → base | Next.js (pantallas y Route Handlers) sobre SQLite o PostgreSQL con el mismo SQL | `lib/db.ts`, `lib/esquema.ts` | PA01–PA35 en ambos motores; E01–E18 | Cumplido y probado | `npm run build` en A |
+| Flujo pantalla → API → base | Next.js (pantallas y Route Handlers) sobre SQLite o PostgreSQL con el mismo SQL | `lib/db.ts`, `lib/esquema.ts` | PA01–PA36 en ambos motores; E01–E18 | Cumplido y probado | `npm run build` en A |
 | Base → cola → Databricks | Cola de envío y MERGE parametrizado e idempotente a `mineblast.operacional` | `app/api/sincronizacion/route.ts` | PA19, PA20, E11 | Implementado; verificado con simulador | **IT01–IT12 contra Databricks real** |
 | Databricks → DW dimensional → panel y PDF | Pipeline v1 (tableros) y carga v2 (`04_carga_dw_v2.sql`) | `lib/pipeline-dw.ts`, `databricks/04_carga_dw_v2.sql` | 06 (18/18 sobre PostgreSQL), PA21, PA34 | Implementado; v2 verificado sobre PostgreSQL | Ejecutar en Databricks |
 | Panel y reporte coherentes con su fuente | Misma consulta de origen y mismos filtros; aviso de fuente y fecha | `lib/origen-datos.ts` | PA34, PA35, E12 | Cumplido y probado (datos simulados) | Cifras reales dependen de Databricks |
