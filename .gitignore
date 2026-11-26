@@ -47,3 +47,4 @@ data/.session-secret
 # base local y respaldos
 data/*.db
 data/*.db-*
+scripts/pruebas-e2e/resultados/

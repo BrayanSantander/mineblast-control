@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { usePermiso } from "@/components/SesionContext";
+import { usePermiso, useSesion } from "@/components/SesionContext";
 import {
+  Ban,
   CheckCircle2,
   CircleAlert,
+  Lock,
   Plus,
   RefreshCw,
   RotateCw,
@@ -27,6 +29,7 @@ type Vale = {
   tipo_diagrama: string | null;
   supervisor: string | null;
   estado: string;
+  solicitante_id: string | null;
   fuente_origen: string;
   sincronizado: number;
   fecha_sincronizacion: string | null;
@@ -53,6 +56,10 @@ const TURNOS: Record<string, string> = {
 export default function ListaValesPage() {
   const puedeDespachar = usePermiso("DESPACHAR_VALE");
   const puedeCrear = usePermiso("CREAR_VALE");
+  const puedeAnular = usePermiso("ANULAR_VALE");
+  const sesion = useSesion();
+  const [filtroEstado, setFiltroEstado] = useState("");
+  const [cambiandoId, setCambiandoId] = useState<number | null>(null);
 
   const [vales, setVales] = useState<Vale[]>([]);
   const [buscar, setBuscar] = useState("");
@@ -63,13 +70,14 @@ export default function ListaValesPage() {
     if (q) setBuscar(q);
   }, []);
 
-  const valesFiltrados = buscar.trim()
-    ? vales.filter((v) =>
+  const valesFiltrados = vales.filter(
+    (v) =>
+      (!filtroEstado || v.estado === filtroEstado) &&
+      (!buscar.trim() ||
         `${v.numero_vale} ${v.labor} ${v.supervisor ?? ""} ${v.sector ?? ""}`
           .toLowerCase()
-          .includes(buscar.trim().toLowerCase())
-      )
-    : vales;
+          .includes(buscar.trim().toLowerCase()))
+  );
 
   const [estadoSincronizacion, setEstadoSincronizacion] =
     useState<EstadoSincronizacion | null>(null);
@@ -251,11 +259,8 @@ export default function ListaValesPage() {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            vale_id: vale.id,
-            responsable:
-              vale.supervisor || "USUARIO_PRUEBA",
-          }),
+          // El responsable del despacho lo fija el servidor: es la persona de la sesión.
+          body: JSON.stringify({ vale_id: vale.id }),
         }
       );
 
@@ -287,7 +292,69 @@ export default function ListaValesPage() {
     }
   }
 
+  /*
+   * Anular (vale pendiente, con motivo) o cerrar (vale despachado, sin más
+   * devoluciones). Ambas piden confirmación; el servidor valida permiso,
+   * dueño del vale y estado.
+   */
+  async function cambiarEstado(vale: Vale, accion: "ANULAR" | "CERRAR") {
+    setMensaje("");
+    setError("");
+    let motivo = "";
+    if (accion === "ANULAR") {
+      const respuesta = window.prompt(
+        `Anular el vale ${vale.numero_vale}.\n\nEl vale no se borra: queda como ANULADO en el historial y en la auditoría.\nIndica el motivo:`
+      );
+      if (respuesta === null) return;
+      motivo = respuesta.trim();
+      if (motivo.length < 5) {
+        setError("Indica el motivo de la anulación (al menos 5 caracteres).");
+        return;
+      }
+    } else if (
+      !window.confirm(
+        `¿Cerrar el vale ${vale.numero_vale}?\n\nDespués de cerrarlo no se podrán registrar devoluciones asociadas a este vale.`
+      )
+    ) {
+      return;
+    }
+    try {
+      setCambiandoId(vale.id);
+      const respuesta = await fetch("/api/vales/estado", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vale_id: vale.id, accion, motivo }),
+      });
+      const resultado = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) throw new Error(resultado.error ?? "No fue posible cambiar el estado del vale.");
+      setMensaje(resultado.mensaje);
+      await cargarDatos();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No fue posible cambiar el estado del vale.");
+    } finally {
+      setCambiandoId(null);
+    }
+  }
+
   function badgeEstado(vale: Vale) {
+    if (vale.estado === "CERRADO") {
+      return (
+        <span className="badge badge-ok">
+          <Lock size={13} />
+          Cerrado
+        </span>
+      );
+    }
+
+    if (vale.estado === "ANULADO") {
+      return (
+        <span className="badge badge-neutral">
+          <Ban size={13} />
+          Anulado
+        </span>
+      );
+    }
+
     if (vale.estado === "DESPACHADO") {
       return (
         <span className="badge badge-info">
@@ -498,13 +565,27 @@ export default function ListaValesPage() {
             </p>
             </div>
 
-            <input
-              value={buscar}
-              onChange={(e) => setBuscar(e.target.value)}
-              placeholder="Filtrar por número, labor o supervisor"
-              aria-label="Filtrar vales"
-              className="field h-9 w-full max-w-xs"
-            />
+            <div className="flex w-full max-w-lg gap-2">
+              <select
+                value={filtroEstado}
+                onChange={(e) => setFiltroEstado(e.target.value)}
+                aria-label="Filtrar por estado"
+                className="field h-9 w-48 shrink-0"
+              >
+                <option value="">Todos los estados</option>
+                <option value="PENDIENTE">Pendientes</option>
+                <option value="DESPACHADO">Despachados</option>
+                <option value="CERRADO">Cerrados</option>
+                <option value="ANULADO">Anulados</option>
+              </select>
+              <input
+                value={buscar}
+                onChange={(e) => setBuscar(e.target.value)}
+                placeholder="Filtrar por número, labor o supervisor"
+                aria-label="Filtrar vales"
+                className="field h-9 w-full"
+              />
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -569,7 +650,7 @@ export default function ListaValesPage() {
                       colSpan={8}
                       className="table-empty"
                     >
-                      No existen vales registrados.
+                      {vales.length === 0 ? "No existen vales registrados." : "Ningún vale coincide con el filtro."}
                     </td>
                   </tr>
 
@@ -582,6 +663,13 @@ export default function ListaValesPage() {
 
                     const despachando =
                       despachandoId === vale.id;
+
+                    const pendiente = vale.estado === "PENDIENTE";
+                    const puedeAnularEste =
+                      puedeAnular &&
+                      pendiente &&
+                      (sesion?.rol === "SUPERVISOR" || vale.solicitante_id === sesion?.id);
+                    const cambiando = cambiandoId === vale.id;
 
                     return (
                       <tr
@@ -635,38 +723,47 @@ export default function ListaValesPage() {
                         </td>
 
                         <td className="text-right">
-
-                          {despachado ? (
-
-                            <span className="text-xs text-faint">
-                              Sin acciones
-                            </span>
-
-                          ) : !puedeDespachar ? (
-
-                            <span className="text-xs text-faint">
-                              Espera despacho del polvorín
-                            </span>
-
-                          ) : (
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                despacharVale(vale)
-                              }
-                              disabled={despachando}
-                              className="btn btn-secondary btn-sm"
-                            >
-                              <Truck size={14} />
-
-                              {despachando
-                                ? "Despachando..."
-                                : "Despachar"}
-                            </button>
-
-                          )}
-
+                          <div className="flex justify-end gap-2">
+                            {pendiente && puedeDespachar && (
+                              <button
+                                type="button"
+                                onClick={() => despacharVale(vale)}
+                                disabled={despachando || cambiando}
+                                className="btn btn-secondary btn-sm"
+                              >
+                                <Truck size={14} />
+                                {despachando ? "Despachando..." : "Despachar"}
+                              </button>
+                            )}
+                            {despachado && puedeDespachar && (
+                              <button
+                                type="button"
+                                onClick={() => cambiarEstado(vale, "CERRAR")}
+                                disabled={cambiando}
+                                className="btn btn-secondary btn-sm"
+                              >
+                                <Lock size={14} />
+                                {cambiando ? "Cerrando..." : "Cerrar"}
+                              </button>
+                            )}
+                            {puedeAnularEste && (
+                              <button
+                                type="button"
+                                onClick={() => cambiarEstado(vale, "ANULAR")}
+                                disabled={cambiando}
+                                className="btn btn-ghost btn-sm"
+                              >
+                                <Ban size={14} />
+                                {cambiando ? "Anulando..." : "Anular"}
+                              </button>
+                            )}
+                            {pendiente && !puedeDespachar && !puedeAnularEste && (
+                              <span className="text-xs text-faint">Espera despacho del polvorín</span>
+                            )}
+                            {!pendiente && !(despachado && puedeDespachar) && (
+                              <span className="text-xs text-faint">Sin acciones</span>
+                            )}
+                          </div>
                         </td>
 
                       </tr>

@@ -2,13 +2,13 @@
  * Service worker de MineBlast Control.
  *
  * Permite abrir la aplicación en la tablet aunque no haya señal:
- *   - archivos de la aplicación (/_next/static): caché primero, son inmutables;
+ *   - archivos de la aplicación (/_next/static, íconos y marca): caché primero, no cambian entre versiones;
  *   - pantallas: red primero; si no hay red, la última versión guardada o /offline;
  *   - API (/api/*): SIEMPRE red. Los datos de la operación no se guardan en
  *     caché; los vales capturados sin señal van a la cola de IndexedDB
  *     (lib/cola-offline.ts) y se reenvían al reconectar.
  */
-const VERSION = "mineblast-v1";
+const VERSION = "mineblast-v2"; // al cambiar la versión se borran las cachés anteriores
 const ESTATICOS = `${VERSION}-estaticos`;
 const PANTALLAS = `${VERSION}-pantallas`;
 const PRECARGA = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png"];
@@ -33,7 +33,7 @@ self.addEventListener("fetch", (evento) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return; // datos: solo red
 
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/marca/")) {
     evento.respondWith(
       caches.open(ESTATICOS).then(async (cache) => {
         const guardada = await cache.match(request);

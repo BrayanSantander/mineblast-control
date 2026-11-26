@@ -8,6 +8,7 @@ import { detalleError } from "@/lib/errores";
 import {
   ErrorNegocio,
   SQL_MOVIMIENTOS,
+  responsableYObservacion,
   auditar,
   encolar,
   explosivoPorNombre,
@@ -113,6 +114,7 @@ export async function POST(request: NextRequest) {
             ? await db.uno<{ id: number; numero_vale: string; estado: string }>(`SELECT id, numero_vale, estado FROM vale WHERE numero_vale = ?`, String(body.numero_vale).trim())
             : undefined;
         if (!vale) throw new ErrorNegocio(400, "La devolución debe indicar un vale existente (vale_id o numero_vale).", "VALE_REQUERIDO");
+        if (vale.estado === "CERRADO") throw new ErrorNegocio(409, `El vale ${vale.numero_vale} está cerrado y ya no admite devoluciones.`);
         if (vale.estado !== "DESPACHADO") throw new ErrorNegocio(409, `El vale ${vale.numero_vale} no está despachado; no hay material que devolver.`);
 
         const linea = await db.uno<{ nro_linea: number; cantidad_despachada: number | null; cantidad_devuelta: number }>(
@@ -143,6 +145,7 @@ export async function POST(request: NextRequest) {
         documento = documento ?? vale.numero_vale;
       }
 
+      const resp = responsableYObservacion(sesion, body.responsable, body.observacion);
       const saldo = (await saldoLote(loteId)) ?? 0;
       const nuevoStock = saldo + cantidad;
 
@@ -158,8 +161,8 @@ export async function POST(request: NextRequest) {
         valeId,
         nroLinea,
         sesion.id,
-        body.responsable || sesion.nombre,
-        body.observacion || null,
+        resp.responsable,
+        resp.observacion,
         documento
       );
       await fijarSaldo(loteId, nuevoStock);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requerirPermiso } from "@/lib/autorizacion";
 import { queryDatabricks } from "@/lib/databricks";
+import { resumirOrigen } from "@/lib/origen-datos";
 import { detalleError } from "@/lib/errores";
 
 function numeroSeguro(valor: unknown) {
@@ -36,19 +37,14 @@ export async function GET(request: NextRequest) {
     const mesParametro =
       searchParams.get("mes");
 
+    // Año y mes se insertan en el SQL: solo se aceptan enteros en rango.
     const anio =
-      anioParametro &&
-      Number.isFinite(
-        Number(anioParametro)
-      )
+      anioParametro && Number.isInteger(Number(anioParametro)) && Number(anioParametro) >= 2022 && Number(anioParametro) <= 2100
         ? Number(anioParametro)
         : 2026;
 
     const mes =
-      mesParametro &&
-      Number.isFinite(
-        Number(mesParametro)
-      )
+      mesParametro && Number.isInteger(Number(mesParametro)) && Number(mesParametro) >= 1 && Number(mesParametro) <= 12
         ? Number(mesParametro)
         : null;
 
@@ -68,6 +64,7 @@ export async function GET(request: NextRequest) {
       consumoResultado,
       conciliacionResultado,
       detalleConciliacionResultado,
+      origenResultado,
     ] = await Promise.all([
       /*
        * =====================================================
@@ -291,7 +288,19 @@ export async function GET(request: NextRequest) {
 
         ORDER BY fecha DESC
       `),
+
+      /* 6. Origen del dato del período (sintético u operacional), ver lib/origen-datos.ts */
+      queryDatabricks(`
+        SELECT COALESCE(fc.tipo_dato, 'SIN_CLASIFICAR') AS tipo_dato, COUNT(*) AS lineas, ROUND(SUM(fc.cantidad), 2) AS cantidad
+        FROM mineblast.dw.fact_consumo_explosivos fc
+        JOIN mineblast.dw.dim_fecha df ON fc.fecha_key = df.fecha_key
+        WHERE df.anio = ${anio}
+        ${mes !== null ? `AND df.numero_mes = ${mes}` : ""}
+        GROUP BY COALESCE(fc.tipo_dato, 'SIN_CLASIFICAR')
+      `),
     ]);
+
+    const origen = resumirOrigen(origenResultado);
 
     const resumenFila: any =
       Array.isArray(
@@ -444,8 +453,9 @@ export async function GET(request: NextRequest) {
         generado_en:
           new Date().toISOString(),
 
-        tipo_datos:
-          "PROTOTIPO_VALIDACION",
+        // Antes era un texto fijo; ahora sale de los datos del período.
+        tipo_datos: origen.clasificacion,
+        origen_datos: origen,
       },
 
       kpi: {

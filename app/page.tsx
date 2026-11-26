@@ -10,6 +10,7 @@ import {
   Coins,
   DatabaseZap,
   Filter,
+  Info,
   Mountain,
   RotateCcw,
   Scale,
@@ -31,6 +32,7 @@ import {
 } from "recharts";
 
 import { AvisoDW, type EstadoDW } from "@/components/AvisoDW";
+import { textoOrigen, type OrigenDatos } from "@/lib/origen-datos";
 import { useSesion } from "@/components/SesionContext";
 import {
   categoriaTick,
@@ -140,6 +142,7 @@ export default function PanelEjecutivo() {
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [mensual, setMensual] = useState<Mensual[]>([]);
   const [explosivos, setExplosivos] = useState<Explosivo[]>([]);
+  const [origen, setOrigen] = useState<OrigenDatos | null>(null);
   const [conc, setConc] = useState<ResumenConciliacion | null>(null);
   const [concMensual, setConcMensual] = useState<ConciliacionMensual[]>([]);
   const [ultimas, setUltimas] = useState<UltimaConciliacion[]>([]);
@@ -197,6 +200,7 @@ export default function PanelEjecutivo() {
         setResumen(jd.resumen ?? null);
         setMensual(jd.mensual ?? []);
         setExplosivos(jd.explosivos ?? []);
+        setOrigen(jd.origen_datos ?? null);
         if (rc.ok) {
           setConc(jc.resumen ?? null);
           setConcMensual(jc.mensual ?? []);
@@ -305,6 +309,23 @@ export default function PanelEjecutivo() {
             <div role="alert" className="notice notice-danger mb-6">
               <AlertTriangle size={17} className="mt-0.5 shrink-0" />
               <span>No fue posible cargar los indicadores: {error}</span>
+            </div>
+          )}
+
+          {/* Origen y fuente de los datos del período (sintético u operacional) */}
+          {origen && (
+            <div
+              role="status"
+              className={`notice mb-6 ${origen.clasificacion === "OPERACIONAL" ? "notice-info" : "notice-warn"}`}
+            >
+              <Info size={17} className="mt-0.5 shrink-0" />
+              <div className="text-sm">
+                <p className="font-medium">{textoOrigen(origen)}</p>
+                <p className="mt-1 text-muted">
+                  Avance y producción: {origen.avance_produccion}. Fuente: {origen.fuente}. Consultado el{" "}
+                  {new Date(origen.consultado_en).toLocaleString("es-CL")}.
+                </p>
+              </div>
             </div>
           )}
 

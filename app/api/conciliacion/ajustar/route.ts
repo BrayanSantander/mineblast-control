@@ -21,6 +21,7 @@ type Conciliacion = {
   responsable: string | null;
   estado: string;
   ajuste_generado: number;
+  responsable_id: string | null;
 };
 
 /*
@@ -51,6 +52,10 @@ export async function POST(request: NextRequest) {
         conciliacionId
       );
       if (!c) throw new ErrorNegocio(404, "La conciliación no existe.");
+      // Separación de funciones: quien hizo el conteo no autoriza su propio ajuste (aunque su rol tenga ambos permisos).
+      if (c.responsable_id && c.responsable_id === sesion.id) {
+        throw new ErrorNegocio(403, "Quien registró la conciliación no puede autorizar su ajuste. Debe aprobarlo otro supervisor.", "SEPARACION_FUNCIONES");
+      }
       if (Number(c.ajuste_generado) === 1) throw new ErrorNegocio(409, "Esta conciliación ya tiene un ajuste generado.", "AJUSTE_DUPLICADO");
 
       const diferencia = Number(c.diferencia);
@@ -93,7 +98,7 @@ export async function POST(request: NextRequest) {
         cantidadAjuste,
         c.id,
         sesion.id,
-        body.responsable || sesion.nombre,
+        sesion.nombre, // quien autoriza es la persona de la sesión
         `Ajuste generado por conciliación de inventario #${c.id}`,
         `CONCILIACION-${c.id}`
       );
@@ -127,7 +132,8 @@ export async function POST(request: NextRequest) {
     );
   } catch (error: unknown) {
     if (error instanceof ErrorNegocio) {
-      return NextResponse.json({ error: error.message, detalle: error.detalle, codigo: error.detalle === "AJUSTE_DUPLICADO" ? "AJUSTE_DUPLICADO" : undefined }, { status: error.estado });
+      const codigo = error.detalle === "AJUSTE_DUPLICADO" || error.detalle === "SEPARACION_FUNCIONES" ? error.detalle : undefined;
+      return NextResponse.json({ error: error.message, detalle: codigo ? undefined : error.detalle, codigo }, { status: error.estado });
     }
     console.error("Error POST /api/conciliacion/ajustar:", error);
     return NextResponse.json({ error: "No fue posible generar el ajuste.", detalle: detalleError(error) }, { status: 500 });

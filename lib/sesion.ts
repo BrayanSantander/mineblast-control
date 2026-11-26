@@ -40,6 +40,44 @@ export async function obtenerSesionCliente(): Promise<{
   }
 }
 
+/*
+ * Última sesión confirmada por el servidor, recordada en este equipo para
+ * poder abrir la app sin señal (modo sin conexión). Solo guarda lo que la
+ * pantalla necesita (nombre, rol, permisos y vencimiento), nunca el token:
+ * la cookie de sesión sigue siendo HttpOnly y la API la exige en cada
+ * solicitud, así que esto no da acceso a datos del servidor. Se usa solo
+ * cuando el servidor no responde y mientras la sesión no haya vencido; se
+ * borra al cerrar sesión o cuando el servidor dice que no hay sesión.
+ */
+const CLAVE_SESION_LOCAL = "mineblast.sesion-sin-conexion";
+
+export function recordarSesionLocal(u: UsuarioSesion) {
+  try {
+    const { id, nombre, usuario, rol, cargo, permisos, expira, debeCambiarPassword, debeActivarMfa } = u;
+    localStorage.setItem(CLAVE_SESION_LOCAL, JSON.stringify({ id, nombre, usuario, rol, cargo, permisos, expira, debeCambiarPassword, debeActivarMfa }));
+  } catch {
+    /* almacenamiento no disponible: el modo sin conexión no podrá abrir la app desde cero */
+  }
+}
+
+export function sesionLocalVigente(ahora = Date.now()): UsuarioSesion | null {
+  try {
+    const u = JSON.parse(localStorage.getItem(CLAVE_SESION_LOCAL) ?? "null") as UsuarioSesion | null;
+    if (!u || !u.expira || u.expira * 1000 <= ahora || u.debeCambiarPassword || u.debeActivarMfa) return null;
+    return u;
+  } catch {
+    return null;
+  }
+}
+
+export function olvidarSesionLocal() {
+  try {
+    localStorage.removeItem(CLAVE_SESION_LOCAL);
+  } catch {
+    /* nada que borrar */
+  }
+}
+
 export function tienePermiso(permisos: string[], permiso: string) {
   return permisos.includes(permiso);
 }

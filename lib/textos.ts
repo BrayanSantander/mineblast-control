@@ -12,13 +12,16 @@ const ACCIONES: Record<string, string> = {
   ACCESO_DENEGADO: "Acceso no permitido",
   CAMBIO_PASSWORD: "Cambio de contraseña",
   CAMBIO_PASSWORD_FALLIDO: "Cambio de contraseña fallido",
-  CREAR: "Registro",
+  CREAR: "Registro de vale",
   DESPACHO: "Despacho",
   DESPACHO_VALE: "Despacho de vale",
   DESPACHAR_VALE: "Despacho de vale",
   REABASTECIMIENTO: "Ingreso de explosivos",
   DEVOLUCION: "Devolución",
   CONCILIACION: "Conciliación",
+  CONCILIACION_INVENTARIO: "Conciliación de inventario",
+  ANULAR_VALE: "Anulación de vale",
+  CERRAR_VALE: "Cierre de vale",
   AJUSTE_CONCILIACION: "Ajuste de inventario",
   SINCRONIZACION: "Envío a la central",
   CREAR_USUARIO: "Cuenta creada",
@@ -51,6 +54,8 @@ const ENTIDADES: Record<string, string> = {
   INVENTARIO: "Inventario",
   CONCILIACION: "Conciliación",
   SINCRONIZACION: "Envío a la central",
+  API: "API",
+  AUDITORIA: "Auditoría",
 };
 
 const humanizar = (c: string) => {

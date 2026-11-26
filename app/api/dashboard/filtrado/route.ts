@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requerirPermiso } from "@/lib/autorizacion";
 import { queryDatabricks } from "@/lib/databricks";
+import { resumirOrigen } from "@/lib/origen-datos";
 
 
 export async function GET(request: NextRequest) {
@@ -253,6 +254,29 @@ export async function GET(request: NextRequest) {
       ${filtroTurno}
     `, parametros);
 
+    /*
+     * Origen del dato del período: el DW v1 distingue en fact_consumo_explosivos
+     * las líneas operacionales (OPERACIONAL_MINEBLAST, cargadas desde la app) de
+     * las del dataset sintético de validación 2022–2026. El panel y el PDF lo
+     * muestran para que nunca se presente un dato sintético como operacional.
+     */
+    const origenConsumo = await queryDatabricks(`
+      SELECT
+        COALESCE(fc.tipo_dato, 'SIN_CLASIFICAR') AS tipo_dato,
+        COUNT(*) AS lineas,
+        ROUND(SUM(fc.cantidad), 2) AS cantidad
+      FROM mineblast.dw.fact_consumo_explosivos fc
+      JOIN mineblast.dw.dim_fecha df ON fc.fecha_key = df.fecha_key
+      LEFT JOIN mineblast.dw.dim_sector ds ON fc.sector_key = ds.sector_key
+      LEFT JOIN mineblast.dw.dim_labor dl ON fc.labor_key = dl.labor_key
+      LEFT JOIN mineblast.dw.dim_turno dt ON fc.turno_key = dt.turno_key
+      WHERE ${filtroFecha}
+      ${filtroSector}
+      ${filtroLabor}
+      ${filtroTurno}
+      GROUP BY COALESCE(fc.tipo_dato, 'SIN_CLASIFICAR')
+    `, parametros);
+
     const explosivos = await queryDatabricks(`
       SELECT
         de.explosivo,
@@ -388,6 +412,8 @@ export async function GET(request: NextRequest) {
 
       mensual,
       explosivos,
+
+      origen_datos: resumirOrigen(origenConsumo),
     });
   } catch (error) {
     console.error(

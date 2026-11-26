@@ -4,7 +4,7 @@ import { randomUUID } from "crypto";
 import { requerirPermiso } from "@/lib/autorizacion";
 import db from "@/lib/database";
 import { detalleError } from "@/lib/errores";
-import { ErrorNegocio, SQL_CONCILIACIONES, auditar, encolar, explosivoPorNombre, lotePorCodigo } from "@/lib/operacion";
+import { ErrorNegocio, SQL_CONCILIACIONES, auditar, encolar, explosivoPorNombre, lotePorCodigo, responsableYObservacion } from "@/lib/operacion";
 import { problemaEnEntrada } from "@/lib/validacion";
 
 export async function GET(request: NextRequest) {
@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
       const diferencia = stockFisico - stockSistema;
       const estado = diferencia === 0 ? "CONCILIADO" : "DIFERENCIA";
       const registroUuid = randomUUID();
+      const resp = responsableYObservacion(sesion, body.responsable, body.observacion);
 
       const conciliacionId = await db.insertar(
         `INSERT INTO conciliacion (registro_uuid, fecha, lote_id, stock_sistema, stock_fisico, diferencia, responsable_id,
@@ -69,8 +70,8 @@ export async function POST(request: NextRequest) {
         stockFisico,
         diferencia,
         sesion.id,
-        body.responsable || sesion.nombre,
-        body.observacion || null,
+        resp.responsable,
+        resp.observacion,
         estado
       );
       await encolar("CONCILIACION", conciliacionId, registroUuid);

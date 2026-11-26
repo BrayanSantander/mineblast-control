@@ -125,6 +125,18 @@ export async function encolar(entidad: "VALE" | "MOVIMIENTO_INVENTARIO" | "CONCI
   }
 }
 
+/*
+ * Responsable de un registro = la persona de la sesión (identidad verificada).
+ * Si el formulario informa otro nombre (por ejemplo, quien hizo el conteo en
+ * terreno), no reemplaza al responsable: se agrega a la observación.
+ */
+export function responsableYObservacion(sesion: { nombre: string }, informado: unknown, observacion: unknown) {
+  const otro = String(informado ?? "").trim();
+  const obs = String(observacion ?? "").trim();
+  const nota = otro && otro.toUpperCase() !== sesion.nombre.toUpperCase() ? `Responsable informado: ${otro.slice(0, 120)}` : "";
+  return { responsable: sesion.nombre, observacion: [obs, nota].filter(Boolean).join(". ") || null };
+}
+
 export async function auditar(usuario: string, accion: string, entidad: string, registroId: number | null, detalle: string) {
   await db.ejecutar(
     `INSERT INTO auditoria (registro_uuid, usuario, accion, entidad, registro_id, detalle) VALUES (?, ?, ?, ?, ?, ?)`,
@@ -164,6 +176,8 @@ export const SQL_LINEAS = `
 export const SQL_MOVIMIENTOS = `
   SELECT m.id, m.registro_uuid, m.fecha, tm.codigo AS tipo_movimiento, e.nombre AS explosivo, m.cantidad,
          u.codigo AS unidad, lo.codigo_lote AS lote, m.vale_id, m.nro_linea, v.registro_uuid AS vale_uuid, v.numero_vale,
+         lb.nombre AS labor, NULLIF(lb.nivel, '') AS nivel,
+         CASE WHEN sc.nombre = '${SECTOR_SIN_NOMBRE}' THEN NULL ELSE sc.nombre END AS sector,
          m.conciliacion_id, c.registro_uuid AS conciliacion_uuid, m.observacion, p.razon_social AS proveedor,
          m.documento_referencia, m.responsable, m.usuario_id, m.fuente_origen, m.sincronizado, m.fecha_sincronizacion, m.creado_en
     FROM movimiento_inventario m
@@ -173,6 +187,8 @@ export const SQL_MOVIMIENTOS = `
     JOIN unidad_medida u ON u.id = e.unidad_id
     LEFT JOIN proveedor p ON p.id = lo.proveedor_id
     LEFT JOIN vale v ON v.id = m.vale_id
+    LEFT JOIN labor lb ON lb.id = v.labor_id
+    LEFT JOIN sector sc ON sc.id = lb.sector_id
     LEFT JOIN conciliacion c ON c.id = m.conciliacion_id`;
 
 export const SQL_INVENTARIO = `

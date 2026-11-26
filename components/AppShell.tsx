@@ -27,7 +27,7 @@ import BuscadorModulos from "@/components/BuscadorModulos";
 import AvisoPendientes from "@/components/AvisoPendientes";
 import ColaSinConexion from "@/components/ColaSinConexion";
 import { SesionContext } from "@/components/SesionContext";
-import { obtenerSesionCliente, UsuarioSesion } from "@/lib/sesion";
+import { obtenerSesionCliente, olvidarSesionLocal, recordarSesionLocal, sesionLocalVigente, UsuarioSesion } from "@/lib/sesion";
 import { inicioPorRol, type RolUsuario } from "@/lib/usuarios";
 
 type ItemMenu = {
@@ -96,10 +96,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     obtenerSesionCliente().then((sesion) => {
       if (!activo) return;
 
-      // Sin respuesta del servidor (por ejemplo, sin red): se conserva la sesión actual.
-      if (sesion.sinRespuesta) return;
+      /*
+       * Sin respuesta del servidor (sin red): se conserva la sesión actual o,
+       * si la app se abrió sin señal, la última confirmada en este equipo y aún
+       * vigente. Así el Jefe de turno puede registrar vales en la cola local.
+       */
+      if (sesion.sinRespuesta) {
+        const local = sesionLocalVigente();
+        if (!local) return;
+        const destinoLocal = itemDeRuta(pathname);
+        if (destinoLocal && !destinoLocal.item.permisos.some((p) => local.permisos.includes(p))) return;
+        setUsuario((actual) => actual ?? local);
+        return;
+      }
 
       if (!sesion.autenticado || !sesion.usuario) {
+        olvidarSesionLocal();
         if ((window as unknown as { __mineblastCerrando?: boolean }).__mineblastCerrando) return;
         window.location.assign("/login?motivo=expirada");
         return;
@@ -127,6 +139,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      recordarSesionLocal(u);
       setUsuario(u);
     });
 

@@ -1,5 +1,5 @@
 /*
- * MineBlast Control · Pruebas de la API (PA01–PA24)
+ * MineBlast Control · Pruebas de la API (PA01–PA35)
  *
  * Ejecuta los Route Handlers reales dentro del mismo proceso (sin levantar
  * el servidor) contra una base de datos de prueba:
@@ -21,6 +21,10 @@ import { NextRequest } from "next/server";
 import * as login from "../../app/api/auth/login/route";
 import * as vales from "../../app/api/vales/route";
 import * as despachos from "../../app/api/despachos/route";
+import * as estadoVale from "../../app/api/vales/estado/route";
+import * as dashFiltrado from "../../app/api/dashboard/filtrado/route";
+import * as reporteMensual from "../../app/api/reportes/mensual/route";
+import { resumirOrigen, textoOrigen } from "../../lib/origen-datos";
 import * as movimientos from "../../app/api/movimientos/route";
 import * as inventario from "../../app/api/inventario/route";
 import * as conciliacion from "../../app/api/conciliacion/route";
@@ -28,6 +32,7 @@ import * as ajustar from "../../app/api/conciliacion/ajustar/route";
 import * as sincronizacion from "../../app/api/sincronizacion/route";
 import * as verificar from "../../app/api/auditoria/verificar/route";
 import * as adminUsuarios from "../../app/api/admin/usuarios/route";
+import * as password from "../../app/api/auth/password/route";
 import { db } from "../../lib/db";
 import { ipCliente } from "../../lib/ip-cliente";
 
@@ -378,4 +383,190 @@ test("PA24 cola de envío: cada vale, movimiento y conciliación quedó encolado
          + (SELECT COUNT(*) FROM movimiento_inventario m WHERE NOT EXISTS (SELECT 1 FROM cola_envio q WHERE q.entidad = 'MOVIMIENTO_INVENTARIO' AND q.registro_uuid = m.registro_uuid))
          + (SELECT COUNT(*) FROM conciliacion c WHERE NOT EXISTS (SELECT 1 FROM cola_envio q WHERE q.entidad = 'CONCILIACION' AND q.registro_uuid = c.registro_uuid)) AS sin_cola`);
   assert.equal(Number(r?.sin_cola), 0);
+});
+
+/* ------------------------------------------------------------------ */
+/* Cuentas, separación de funciones y concurrencia (PA25–PA29)          */
+/* ------------------------------------------------------------------ */
+
+const supervisor2 = new Cliente(`sup2${SUFIJO.toLowerCase()}`);
+const CLAVE_NUEVA = "Tronadura-Segura-2026-Atacama";
+
+test("PA25 alta de cuenta: clave temporal, cambio obligatorio antes de operar y desactivación que cierra la sesión", async () => {
+  const alta = await admin.llamar(M(adminUsuarios), "POST", "/api/admin/usuarios", {
+    usuario: supervisor2.usuario, nombre: "Supervisor Segundo Prueba", cargo: "Supervisor", rol: "SUPERVISOR", enviarCorreo: false,
+  });
+  assert.equal(alta.status, 201, JSON.stringify(alta.json));
+  const temporal = alta.json.credencial.password;
+  assert.ok(typeof temporal === "string" && temporal.length >= 12);
+  await supervisor2.entrar(temporal);
+  const bloqueado = await supervisor2.llamar(M(conciliacion), "GET", "/api/conciliacion");
+  assert.equal(bloqueado.status, 403);
+  assert.equal(bloqueado.json.codigo, "CAMBIO_PASSWORD");
+  const cambio = await supervisor2.llamar(M(password), "POST", "/api/auth/password", { actual: temporal, nueva: CLAVE_NUEVA, confirmacion: CLAVE_NUEVA });
+  assert.equal(cambio.status, 200, JSON.stringify(cambio.json));
+  await supervisor2.entrar(CLAVE_NUEVA);
+  assert.equal((await supervisor2.llamar(M(conciliacion), "GET", "/api/conciliacion")).status, 200);
+  estado.idSupervisor2 = alta.json.id;
+  // Un perfil sin el permiso no puede crear cuentas (escalamiento de privilegios).
+  const escalada = await supervisor2.llamar(M(adminUsuarios), "POST", "/api/admin/usuarios", { usuario: "intruso", nombre: "Intruso Prueba", rol: "ADMINISTRADOR" });
+  assert.equal(escalada.status, 403);
+});
+
+test("PA26 separación de funciones: quien cuenta no autoriza su propio ajuste", async () => {
+  const c = await supervisor.llamar(M(conciliacion), "POST", "/api/conciliacion", { fecha: HOY, explosivo: "PENTEX CILINDRICO 225", lote: LOTE_PEN, stock_fisico: 38 });
+  assert.equal(c.status, 201, JSON.stringify(c.json));
+  const propio = await supervisor.llamar(M(ajustar), "POST", "/api/conciliacion/ajustar", { conciliacion_id: c.json.conciliacion_id });
+  assert.equal(propio.status, 403);
+  assert.equal(propio.json.codigo, "SEPARACION_FUNCIONES");
+  const otro = await supervisor2.llamar(M(ajustar), "POST", "/api/conciliacion/ajustar", { conciliacion_id: c.json.conciliacion_id });
+  assert.equal(otro.status, 201, JSON.stringify(otro.json));
+  assert.equal(await saldo("PENTEX CILINDRICO 225", LOTE_PEN), 38);
+});
+
+test("PA27 concurrencia: dos despachos simultáneos del mismo vale → uno 201 y otro 409, un solo descuento", async () => {
+  const lote = `CON-${SUFIJO}`;
+  await polvorin.llamar(M(movimientos), "POST", "/api/movimientos", { fecha: HOY, tipo_movimiento: "REABASTECIMIENTO", explosivo: "AMEX", cantidad: 100, lote });
+  const v = await jefe.llamar(M(vales), "POST", "/api/vales", {
+    numero_vale: `V-${SUFIJO}-C1`, fecha_vale: HOY, turno: "DIA", labor: "Rampa 4", detalle: [{ explosivo: "AMEX", cantidad: 30, lote }],
+  });
+  assert.equal(v.status, 201);
+  const otroPolvorin = new Cliente("polvorin");
+  await otroPolvorin.entrar();
+  const [a, b] = await Promise.all([
+    polvorin.llamar(M(despachos), "POST", "/api/despachos", { vale_id: v.json.vale_id }),
+    otroPolvorin.llamar(M(despachos), "POST", "/api/despachos", { vale_id: v.json.vale_id }),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [201, 409]);
+  assert.equal(await saldo("AMEX", lote), 70);
+  estado.loteConcurrencia = lote;
+});
+
+test("PA28 concurrencia: dos vales compiten por el mismo saldo → solo uno se despacha y el saldo nunca queda negativo", async () => {
+  const lote = estado.loteConcurrencia; // saldo 70
+  const ids: number[] = [];
+  for (const n of ["C2", "C3"]) {
+    const v = await jefe.llamar(M(vales), "POST", "/api/vales", {
+      numero_vale: `V-${SUFIJO}-${n}`, fecha_vale: HOY, turno: "NOCHE", labor: "Rampa 4", detalle: [{ explosivo: "AMEX", cantidad: 50, lote }],
+    });
+    ids.push(v.json.vale_id);
+  }
+  const otroPolvorin = new Cliente("polvorin");
+  await otroPolvorin.entrar();
+  const r = await Promise.all([
+    polvorin.llamar(M(despachos), "POST", "/api/despachos", { vale_id: ids[0] }),
+    otroPolvorin.llamar(M(despachos), "POST", "/api/despachos", { vale_id: ids[1] }),
+  ]);
+  assert.deepEqual(r.map((x) => x.status).sort(), [201, 409]);
+  assert.equal(await saldo("AMEX", lote), 20);
+});
+
+test("PA29 concurrencia: dos aprobaciones simultáneas del mismo ajuste → un solo movimiento", async () => {
+  const c = await polvorin.llamar(M(conciliacion), "POST", "/api/conciliacion", { fecha: HOY, explosivo: "AMEX", lote: estado.loteConcurrencia, stock_fisico: 18 });
+  assert.equal(c.status, 201);
+  const r = await Promise.all([
+    supervisor.llamar(M(ajustar), "POST", "/api/conciliacion/ajustar", { conciliacion_id: c.json.conciliacion_id }),
+    supervisor2.llamar(M(ajustar), "POST", "/api/conciliacion/ajustar", { conciliacion_id: c.json.conciliacion_id }),
+  ]);
+  assert.deepEqual(r.map((x) => x.status).sort(), [201, 409]);
+  assert.equal(await saldo("AMEX", estado.loteConcurrencia), 18);
+  const n = await db.uno<{ n: number }>(`SELECT COUNT(*) AS n FROM movimiento_inventario WHERE conciliacion_id = ?`, c.json.conciliacion_id);
+  assert.equal(Number(n?.n), 1);
+});
+
+test("PA30 desactivar una cuenta cierra sus sesiones (401 inmediato)", async () => {
+  const d1 = await admin.llamar(M(adminUsuarios), "PATCH", "/api/admin/usuarios", { id: estado.idSupervisor2, accion: "desactivar" });
+  assert.equal(d1.status, 200, JSON.stringify(d1.json));
+  assert.equal((await supervisor2.llamar(M(conciliacion), "GET", "/api/conciliacion")).status, 401);
+});
+
+/* ------------------------------------------------------------------ */
+/* Ciclo de vida del vale (PA31–PA32)                                   */
+/* ------------------------------------------------------------------ */
+
+test("PA31 anular: solo un vale pendiente, con motivo, por quien lo pidió o un supervisor; no se despacha después", async () => {
+  const v = await jefe.llamar(M(vales), "POST", "/api/vales", {
+    numero_vale: `V-${SUFIJO}-A1`, fecha_vale: HOY, turno: "DIA", labor: "Rampa 5", detalle: [{ explosivo: "AMEX", cantidad: 1, lote: estado.loteConcurrencia }],
+  });
+  const id = v.json.vale_id;
+  assert.equal((await polvorin.llamar(M(estadoVale), "POST", "/api/vales/estado", { vale_id: id, accion: "ANULAR", motivo: "Cambio de diagrama" })).status, 403);
+  assert.equal((await jefe.llamar(M(estadoVale), "POST", "/api/vales/estado", { vale_id: id, accion: "ANULAR", motivo: "" })).status, 400);
+  const ok = await jefe.llamar(M(estadoVale), "POST", "/api/vales/estado", { vale_id: id, accion: "ANULAR", motivo: "Cambio de diagrama de disparo" });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.equal(ok.json.vale.estado, "ANULADO");
+  assert.equal((await polvorin.llamar(M(despachos), "POST", "/api/despachos", { vale_id: id })).status, 409);
+  // Un vale despachado no se anula (su material ya salió): se corrige con devolución.
+  const desp = await supervisor.llamar(M(estadoVale), "POST", "/api/vales/estado", { vale_id: estado.valeId, accion: "ANULAR", motivo: "Intento indebido" });
+  assert.equal(desp.status, 409);
+  assert.equal(desp.json.codigo, "TRANSICION_INVALIDA");
+  const audit = await db.uno<{ n: number }>(`SELECT COUNT(*) AS n FROM auditoria WHERE accion = 'ANULAR_VALE' AND registro_id = ?`, id);
+  assert.equal(Number(audit?.n), 1);
+});
+
+test("PA32 cerrar: el polvorín cierra un vale despachado y desde ahí no admite devoluciones", async () => {
+  assert.equal((await jefe.llamar(M(estadoVale), "POST", "/api/vales/estado", { vale_id: estado.valeId, accion: "CERRAR" })).status, 403);
+  const c = await polvorin.llamar(M(estadoVale), "POST", "/api/vales/estado", { vale_id: estado.valeId, accion: "CERRAR" });
+  assert.equal(c.status, 200, JSON.stringify(c.json));
+  assert.equal(c.json.vale.estado, "CERRADO");
+  const dev = await polvorin.llamar(M(movimientos), "POST", "/api/movimientos", {
+    fecha: HOY, tipo_movimiento: "DEVOLUCION", explosivo: "EMULNOR 3000", cantidad: 1, lote: LOTE_EMU, vale_id: estado.valeId,
+  });
+  assert.equal(dev.status, 409);
+  assert.match(dev.json.error, /cerrado/);
+  assert.equal((await polvorin.llamar(M(estadoVale), "POST", "/api/vales/estado", { vale_id: estado.valeId, accion: "CERRAR" })).status, 409);
+});
+
+test("PA33 trazabilidad: el responsable es siempre la persona de la sesión; otro nombre informado queda como nota", async () => {
+  const r = await polvorin.llamar(M(movimientos), "POST", "/api/movimientos", {
+    fecha: HOY, tipo_movimiento: "REABASTECIMIENTO", explosivo: "AMEX", cantidad: 5, lote: estado.loteConcurrencia,
+    responsable: "Nombre Suplantado", observacion: "Guía 778",
+  });
+  assert.equal(r.status, 201);
+  const lista = (await polvorin.llamar(M(movimientos), "GET", "/api/movimientos")).json.datos;
+  const m = lista.find((x: any) => x.id === r.json.movimiento_id);
+  assert.equal(m.responsable, "Encargado Polvorín Demo");
+  assert.equal(m.usuario_id, "USR-002");
+  assert.match(m.observacion, /Guía 778.*Responsable informado: Nombre Suplantado/);
+  // El despacho registra a quien despacha, no al supervisor del vale ni un texto del cliente.
+  const desp = lista.filter((x: any) => x.vale_id === estado.valeId && x.tipo_movimiento === "DESPACHO");
+  assert.ok(desp.length > 0 && desp.every((x: any) => x.responsable === "Encargado Polvorín Demo"));
+  // Trazabilidad completa: cada despacho responde explosivo, lote, quién, cuándo y a qué labor.
+  assert.ok(desp.every((x: any) => x.explosivo && x.lote && x.fecha && x.labor === "O'HIGGINS 2" && x.nivel === "N-120" && x.numero_vale === estado.numeroVale));
+});
+
+/* ------------------------------------------------------------------ */
+/* Origen del dato en panel y reporte (PA34–PA35)                       */
+/* ------------------------------------------------------------------ */
+
+test("PA34 panel y reporte informan el origen del dato desde el DW (no un texto fijo)", async () => {
+  llamadasDatabricks().length = 0;
+  const d = await supervisor.llamar(M(dashFiltrado), "GET", "/api/dashboard/filtrado?anio=2026&mes=10&turno=DIA");
+  assert.equal(d.status, 200, JSON.stringify(d.json));
+  assert.ok(d.json.origen_datos, "origen_datos presente");
+  assert.equal(d.json.origen_datos.clasificacion, "SIN_DATOS"); // el simulador no devuelve filas
+  const consulta = llamadasDatabricks().find((l) => /GROUP BY COALESCE\(fc\.tipo_dato/.test(l.sql));
+  assert.ok(consulta, "consulta agrupada por tipo_dato");
+  assert.equal(consulta!.params?.turno, "DIA"); // mismo filtro que los indicadores, como parámetro
+  const r = await supervisor.llamar(M(reporteMensual), "GET", "/api/reportes/mensual?anio=2026&mes=10");
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.notEqual(r.json.metadata.tipo_datos, "PROTOTIPO_VALIDACION");
+  assert.equal(r.json.metadata.origen_datos.clasificacion, "SIN_DATOS");
+  // Año o mes no enteros no llegan al SQL.
+  llamadasDatabricks().length = 0;
+  await supervisor.llamar(M(reporteMensual), "GET", "/api/reportes/mensual?anio=2026&mes=1%20OR%201%3D1");
+  assert.ok(llamadasDatabricks().every((l) => !l.sql.includes("OR 1=1")));
+  assert.equal((await jefe.llamar(M(dashFiltrado), "GET", "/api/dashboard/filtrado?anio=2026")).status, 403);
+});
+
+test("PA35 clasificación del origen: operacional, sintético, mixto y sin datos", () => {
+  const op = resumirOrigen([{ tipo_dato: "OPERACIONAL_MINEBLAST", lineas: 4, cantidad: 10 }]);
+  assert.equal(op.clasificacion, "OPERACIONAL");
+  const sin = resumirOrigen([{ tipo_dato: "SINTETICO_VALIDACION", lineas: 9, cantidad: 1 }]);
+  assert.equal(sin.clasificacion, "SINTETICO");
+  assert.match(textoOrigen(sin), /sintéticos.*No corresponden a la operación real/);
+  const mix = resumirOrigen([{ tipo_dato: "OPERACIONAL_MINEBLAST", lineas: 2 }, { tipo_dato: null, lineas: 3 }]);
+  assert.equal(mix.clasificacion, "MIXTO");
+  assert.equal(mix.lineas_sinteticas, 3); // sin clasificar cuenta como no operacional
+  assert.equal(resumirOrigen([]).clasificacion, "SIN_DATOS");
+  assert.equal(resumirOrigen(null).clasificacion, "SIN_DATOS");
 });

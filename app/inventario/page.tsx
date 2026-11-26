@@ -34,6 +34,9 @@ type Movimiento = {
   unidad: string | null;
   lote: string | null;
   vale_id: number | null;
+  numero_vale?: string | null;
+  labor?: string | null;
+  nivel?: string | null;
   observacion: string | null;
   proveedor: string | null;
   documento_referencia: string | null;
@@ -71,6 +74,17 @@ export default function InventarioPage() {
 
   const [inventario, setInventario] = useState<Inventario[]>([]);
   const [movimientos, setMovimientos] = useState<Movimiento[]>([]);
+  const [filtroMov, setFiltroMov] = useState({ tipo: "", texto: "", desde: "", hasta: "" });
+  const movimientosFiltrados = useMemo(() => {
+    const t = filtroMov.texto.trim().toUpperCase();
+    return movimientos.filter(
+      (m) =>
+        (!filtroMov.tipo || m.tipo_movimiento === filtroMov.tipo) &&
+        (!filtroMov.desde || m.fecha >= filtroMov.desde) &&
+        (!filtroMov.hasta || m.fecha <= filtroMov.hasta) &&
+        (!t || `${m.explosivo} ${m.lote ?? ""} ${m.numero_vale ?? ""} ${m.labor ?? ""}`.toUpperCase().includes(t))
+    );
+  }, [movimientos, filtroMov]);
 
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -223,16 +237,6 @@ export default function InventarioPage() {
     if (Number(form.cantidad) <= 0) {
       setError(
         "La cantidad debe ser mayor a cero."
-      );
-      return;
-    }
-
-    if (
-      form.tipo_movimiento === "REABASTECIMIENTO" &&
-      !form.responsable.trim()
-    ) {
-      setError(
-        "Para un reabastecimiento debes indicar el responsable."
       );
       return;
     }
@@ -570,17 +574,13 @@ export default function InventarioPage() {
                 />
               </Campo>
 
-              <Campo label="Responsable">
+              <Campo label="Responsable (persona de la sesión)">
                 <input
-                  value={form.responsable}
-                  onChange={(e) =>
-                    actualizarCampo(
-                      "responsable",
-                      e.target.value
-                    )
-                  }
-                  className="mine-input"
-                  placeholder="Nombre del responsable"
+                  value={sesion?.nombre ?? ""}
+                  readOnly
+                  aria-readonly="true"
+                  className="mine-input opacity-80"
+                  title="El sistema registra como responsable a la persona que inició sesión"
                 />
               </Campo>
 
@@ -738,9 +738,36 @@ export default function InventarioPage() {
               </h2>
 
               <p className="panel-subtitle">
-                Últimos movimientos registrados.
+                Kárdex: qué explosivo, de qué lote, quién lo registró, cuándo y a qué vale y labor quedó asociado.
               </p>
             </div>
+          </div>
+
+            <div className="grid gap-2 border-b border-line px-5 py-3 sm:grid-cols-2 lg:grid-cols-4" role="search" aria-label="Filtros del kárdex">
+              <select
+                aria-label="Filtrar por tipo de movimiento"
+                className="field h-9"
+                value={filtroMov.tipo}
+                onChange={(e) => setFiltroMov((f) => ({ ...f, tipo: e.target.value }))}
+              >
+                <option value="">Todos los tipos</option>
+                <option value="REABASTECIMIENTO">Reabastecimiento</option>
+                <option value="DESPACHO">Despacho</option>
+                <option value="DEVOLUCION">Devolución</option>
+                <option value="AJUSTE_ENTRADA">Ajuste de entrada</option>
+                <option value="AJUSTE_SALIDA">Ajuste de salida</option>
+              </select>
+              <input
+                aria-label="Filtrar por explosivo, lote, vale o labor"
+                placeholder="Explosivo, lote, vale o labor"
+                className="field h-9"
+                value={filtroMov.texto}
+                onChange={(e) => setFiltroMov((f) => ({ ...f, texto: e.target.value }))}
+              />
+              <input type="date" aria-label="Desde" className="field h-9" value={filtroMov.desde}
+                onChange={(e) => setFiltroMov((f) => ({ ...f, desde: e.target.value }))} />
+              <input type="date" aria-label="Hasta" className="field h-9" value={filtroMov.hasta}
+                onChange={(e) => setFiltroMov((f) => ({ ...f, hasta: e.target.value }))} />
           </div>
 
           <div className="overflow-x-auto">
@@ -763,6 +790,10 @@ export default function InventarioPage() {
                     Lote
                   </th>
 
+                  <th>
+                    Labor
+                  </th>
+
                   <th className="num">
                     Cantidad
                   </th>
@@ -782,18 +813,18 @@ export default function InventarioPage() {
               </thead>
 
               <tbody>
-                {movimientos.length === 0 ? (
+                {movimientosFiltrados.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={9}
                       className="table-empty"
                     >
-                      No existen movimientos registrados.
+                      {movimientos.length === 0 ? "No existen movimientos registrados." : "Ningún movimiento coincide con el filtro."}
                     </td>
                   </tr>
                 ) : (
-                  movimientos
-                    .slice(0, 50)
+                  movimientosFiltrados
+                    .slice(0, 200)
                     .map((movimiento) => (
                       <tr
                         key={
@@ -833,6 +864,12 @@ export default function InventarioPage() {
                         <td className="code">
                           {movimiento.lote ||
                             "Sin lote"}
+                        </td>
+
+                        <td className="text-muted">
+                          {movimiento.labor
+                            ? `${movimiento.labor}${movimiento.nivel ? ` · ${movimiento.nivel}` : ""}`
+                            : "-"}
                         </td>
 
                         <td className="num whitespace-nowrap">

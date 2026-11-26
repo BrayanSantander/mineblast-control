@@ -11,7 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 
-import { usePermiso } from "@/components/SesionContext";
+import { usePermiso, useSesion } from "@/components/SesionContext";
 
 type Inventario = {
   id: number;
@@ -33,6 +33,7 @@ type Conciliacion = {
   stock_fisico: number;
   diferencia: number;
   responsable: string | null;
+  responsable_id?: string | null;
   observacion: string | null;
   estado: string;
   ajuste_generado: number;
@@ -45,6 +46,7 @@ const hoy = fechaLocalISO();
 export default function ConciliacionPage() {
   const puedeAjustar = usePermiso("GENERAR_AJUSTE");
   const puedeConciliar = usePermiso("REGISTRAR_CONCILIACION");
+  const sesion = useSesion();
 
   const [inventario, setInventario] = useState<Inventario[]>([]);
   const [conciliaciones, setConciliaciones] = useState<Conciliacion[]>([]);
@@ -182,13 +184,6 @@ export default function ConciliacionPage() {
       return;
     }
 
-    if (!form.responsable.trim()) {
-      setError(
-        "Debes indicar el responsable de la conciliación."
-      );
-      return;
-    }
-
     try {
       setGuardando(true);
 
@@ -280,13 +275,8 @@ export default function ConciliacionPage() {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            conciliacion_id:
-              conciliacion.id,
-            responsable:
-              conciliacion.responsable ||
-              "USUARIO_PRUEBA",
-          }),
+          // Quien autoriza lo fija el servidor (persona de la sesión).
+          body: JSON.stringify({ conciliacion_id: conciliacion.id }),
         }
       );
 
@@ -459,18 +449,13 @@ export default function ConciliacionPage() {
                 />
               </Campo>
 
-              <Campo label="Responsable">
+              <Campo label="Responsable (persona de la sesión)">
                 <input
-                  value={form.responsable}
-                  onChange={(e) =>
-                    actualizarCampo(
-                      "responsable",
-                      e.target.value
-                    )
-                  }
-                  className="mine-input"
-                  placeholder="Nombre responsable"
-                  required
+                  value={sesion?.nombre ?? ""}
+                  readOnly
+                  aria-readonly="true"
+                  className="mine-input opacity-80"
+                  title="El sistema registra como responsable a la persona que inició sesión"
                 />
               </Campo>
 
@@ -731,6 +716,10 @@ export default function ConciliacionPage() {
                           ) : tieneDiferencia && !puedeAjustar ? (
                             <span className="badge badge-warn">
                               Requiere autorización del supervisor
+                            </span>
+                          ) : tieneDiferencia && fila.responsable_id && fila.responsable_id === sesion?.id ? (
+                            <span className="badge badge-warn" title="Separación de funciones: quien contó no autoriza su propio ajuste">
+                              La autoriza otro supervisor
                             </span>
                           ) : tieneDiferencia ? (
                             <button

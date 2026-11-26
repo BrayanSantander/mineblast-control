@@ -22,6 +22,7 @@ export type Permiso =
   | "VER_DASHBOARD"
   | "CREAR_VALE"
   | "VER_VALES"
+  | "ANULAR_VALE"
   | "DESPACHAR_VALE"
   | "VER_INVENTARIO"
   | "REABASTECER"
@@ -59,6 +60,7 @@ export const permisosPorRol: Record<RolUsuario, Permiso[]> = {
   JEFE_TURNO: [
     "CREAR_VALE",
     "VER_VALES",
+    "ANULAR_VALE", // solo sus propios vales pendientes (se verifica en /api/vales/estado)
     "VER_INVENTARIO",
     "SINCRONIZAR",
   ],
@@ -76,6 +78,7 @@ export const permisosPorRol: Record<RolUsuario, Permiso[]> = {
   SUPERVISOR: [
     "VER_DASHBOARD",
     "VER_VALES",
+    "ANULAR_VALE",
     "VER_INVENTARIO",
     "REGISTRAR_CONCILIACION",
     "GENERAR_AJUSTE",

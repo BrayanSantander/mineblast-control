@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
           vale.id,
           l.nro_linea,
           sesion.id,
-          body.responsable || sesion.nombre,
+          sesion.nombre, // quien despacha es la persona de la sesión
           `Despacho automático asociado al vale ${vale.numero_vale}, línea ${l.nro_linea}`,
           vale.numero_vale
         );

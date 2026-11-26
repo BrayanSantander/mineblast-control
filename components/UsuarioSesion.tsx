@@ -5,7 +5,7 @@ import { KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 import { listarPendientes } from "@/lib/cola-offline";
-import { UsuarioSesion } from "@/lib/sesion";
+import { UsuarioSesion, olvidarSesionLocal } from "@/lib/sesion";
 import { NOMBRE_ROL, type RolUsuario } from "@/lib/usuarios";
 
 function iniciales(nombre: string) {
@@ -39,6 +39,7 @@ export default function UsuarioSesionPanel({ usuario }: { usuario: UsuarioSesion
     setCerrando(true);
     // Evita que una verificación de sesión en curso redirija como "sesión expirada".
     (window as unknown as { __mineblastCerrando?: boolean }).__mineblastCerrando = true;
+    olvidarSesionLocal();
     try {
       await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
     } finally {

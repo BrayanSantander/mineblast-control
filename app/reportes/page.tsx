@@ -40,6 +40,7 @@ import { AvisoDW, type EstadoDW } from "@/components/AvisoDW";
 
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
+import { textoOrigen, type OrigenDatos } from "@/lib/origen-datos";
 
 
 type ReporteMetadata = {
@@ -51,6 +52,7 @@ type ReporteMetadata = {
   mes: number | null;
   generado_en: string;
   tipo_datos: string;
+  origen_datos?: OrigenDatos;
 };
 
 
@@ -440,6 +442,30 @@ export default function ReportesPage() {
         altoRestante -=
           altoPagina -
           margen * 2;
+      }
+
+
+      /*
+       * Encabezado y pie en cada página. Las franjas de margen se cubren de
+       * blanco: el contenido de la imagen que cae ahí ya se ve en la página
+       * vecina, así que no se pierde nada.
+       */
+      const totalPaginas = pdf.getNumberOfPages();
+      const periodo = `${nombreMes(reporte.metadata.mes)} ${reporte.metadata.anio}`;
+      for (let i = 1; i <= totalPaginas; i++) {
+        pdf.setPage(i);
+        pdf.setFillColor(255, 255, 255);
+        pdf.rect(0, 0, anchoPagina, margen, "F");
+        pdf.rect(0, altoPagina - margen, anchoPagina, margen, "F");
+        pdf.setFontSize(7);
+        pdf.setTextColor(90, 100, 115);
+        if (i > 1) pdf.text(`MineBlast Control · Reporte mensual · ${periodo}`, margen, margen - 3);
+        pdf.text(
+          `Generado el ${new Date(reporte.metadata.generado_en).toLocaleString("es-CL")} · Fuente: Databricks (mineblast)`,
+          margen,
+          altoPagina - 3
+        );
+        pdf.text(`Página ${i} de ${totalPaginas}`, anchoPagina - margen, altoPagina - 3, { align: "right" });
       }
 
 
@@ -1537,6 +1563,33 @@ export default function ReportesPage() {
 
                   </div>
 
+                </div>
+
+                {/* Origen y fuente de los datos: nunca presentar datos sintéticos como operacionales */}
+                <div
+                  style={{
+                    border: "1px solid #d9dee5",
+                    borderLeft: `4px solid ${reporte.metadata.origen_datos?.clasificacion === "OPERACIONAL" ? "#1f7a4d" : "#b7791f"}`,
+                    borderRadius: "6px",
+                    padding: "12px 16px",
+                    marginBottom: "26px",
+                    fontSize: "13px",
+                    color: "#3d4b5c",
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <div style={{ fontWeight: 600, color: "#101c2b" }}>
+                    {reporte.metadata.origen_datos
+                      ? textoOrigen(reporte.metadata.origen_datos)
+                      : "Origen de los datos no informado por el servidor."}
+                  </div>
+                  <div>
+                    {reporte.metadata.origen_datos
+                      ? `Avance y producción: ${reporte.metadata.origen_datos.avance_produccion}. Fuente: ${reporte.metadata.origen_datos.fuente}.`
+                      : null}{" "}
+                    Generado el {new Date(reporte.metadata.generado_en).toLocaleString("es-CL")} por MineBlast Control. Documento de
+                    gestión interna: no reemplaza los libros ni los registros oficiales exigidos por la normativa.
+                  </div>
                 </div>
 
 
