@@ -48,3 +48,6 @@ data/.session-secret
 data/*.db
 data/*.db-*
 scripts/pruebas-e2e/resultados/
+data-demo/
+data-e2e/
+scripts/demo/ensayos/

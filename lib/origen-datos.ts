@@ -47,9 +47,9 @@ export function textoOrigen(o: Pick<OrigenDatos, "clasificacion" | "lineas_opera
     case "OPERACIONAL":
       return `Datos operacionales registrados en MineBlast (${o.lineas_operacionales} líneas de consumo).`;
     case "SINTETICO":
-      return `Datos sintéticos de validación (${o.lineas_sinteticas} líneas). No corresponden a la operación real.`;
+      return `Datos sintéticos de validación o demostración (${o.lineas_sinteticas} líneas). No corresponden a la operación real.`;
     case "MIXTO":
-      return `Mezcla de datos: ${o.lineas_sinteticas} líneas sintéticas de validación y ${o.lineas_operacionales} operacionales. Las cifras suman ambos orígenes.`;
+      return `Mezcla de datos: ${o.lineas_sinteticas} líneas sintéticas (validación o demostración) y ${o.lineas_operacionales} operacionales. Las cifras suman ambos orígenes.`;
     default:
       return "Sin datos de consumo para el período y los filtros seleccionados.";
   }

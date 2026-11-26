@@ -358,6 +358,9 @@ test("PA21 D13: el pipeline v1 no copia el nombre del responsable al DW", async 
   const sqls = llamadasDatabricks().map((l) => l.sql).filter((s) => s.includes("fact_conciliaciones_inventario"));
   assert.ok(sqls.length > 0, "el pipeline se ejecutó");
   assert.ok(sqls.every((s) => !/TRIM\(c\.responsable\)/.test(s)));
+  // Lo sembrado para demostración (fuente_origen SINTETICO_*) nunca se carga como operacional.
+  const consumo = llamadasDatabricks().map((l) => l.sql).filter((s) => s.includes("fact_consumo_explosivos") && s.includes("tipo_dato"));
+  assert.ok(consumo.some((s) => /LIKE 'SINTETICO%'/.test(s)), "el pipeline v1 clasifica el origen por fuente_origen");
 });
 
 test("PA22 D19: la IP del cliente sale de la entrada que agrega el balanceador, no de la que envía el cliente", () => {

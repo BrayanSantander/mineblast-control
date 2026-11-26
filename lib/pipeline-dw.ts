@@ -648,7 +648,9 @@ export async function procesarDataWarehouse() {
 
 
 
-          'OPERACIONAL_MINEBLAST'
+          -- Lo sembrado para demostración (fuente_origen SINTETICO_*) nunca se clasifica como operacional.
+          CASE WHEN UPPER(COALESCE(v.fuente_origen, '')) LIKE 'SINTETICO%'
+               THEN 'SINTETICO_DEMO' ELSE 'OPERACIONAL_MINEBLAST' END
 
             AS tipo_dato
 
@@ -1051,7 +1053,8 @@ export async function procesarDataWarehouse() {
 
 
 
-          'OPERACIONAL_MINEBLAST'
+          CASE WHEN UPPER(COALESCE(c.fuente_origen, '')) LIKE 'SINTETICO%'
+               THEN 'SINTETICO_DEMO' ELSE 'OPERACIONAL_MINEBLAST' END
 
             AS tipo_dato
 

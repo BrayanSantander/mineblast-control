@@ -322,8 +322,8 @@ export default function PanelEjecutivo() {
               <div className="text-sm">
                 <p className="font-medium">{textoOrigen(origen)}</p>
                 <p className="mt-1 text-muted">
-                  Avance y producción: {origen.avance_produccion}. Fuente: {origen.fuente}. Consultado el{" "}
-                  {new Date(origen.consultado_en).toLocaleString("es-CL")}.
+                  Avance y producción: {origen.avance_produccion}. Fuente: {origen.fuente}. Consultado:{" "}
+                  {new Date(origen.consultado_en).toLocaleString("es-CL")}
                 </p>
               </div>
             </div>
