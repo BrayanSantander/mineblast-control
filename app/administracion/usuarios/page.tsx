@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   CheckCircle2,
   CircleAlert,
@@ -25,6 +25,7 @@ import {
 
 import { useSesion } from "@/components/SesionContext";
 import { DESCRIPCION_ROL, NOMBRE_ROL, ROLES, obtenerPermisos, type RolUsuario } from "@/lib/usuarios";
+import { useAlMontar } from "@/lib/al-montar";
 
 type Cuenta = {
   id: string;
@@ -127,9 +128,7 @@ export default function UsuariosPage() {
     }
   }
 
-  useEffect(() => {
-    cargar();
-  }, []);
+  useAlMontar(cargar);
 
   async function enviar(metodo: "POST" | "PATCH", cuerpo: object) {
     setMensaje("");

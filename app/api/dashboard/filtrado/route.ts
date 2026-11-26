@@ -3,6 +3,9 @@ import { requerirPermiso } from "@/lib/autorizacion";
 import { queryDatabricks } from "@/lib/databricks";
 import { resumirOrigen } from "@/lib/origen-datos";
 
+/** Fila devuelta por Databricks: columnas con nombre y valor sin tipo fijo. */
+type FilaDW = Record<string, unknown>;
+
 
 export async function GET(request: NextRequest) {
   const { respuesta: denegado } = await requerirPermiso(request, "VER_DASHBOARD");
@@ -356,13 +359,13 @@ export async function GET(request: NextRequest) {
     `, parametros);
 
     const resumenBase =
-      (resumen[0] ?? {}) as any;
+      (resumen[0] ?? {}) as FilaDW;
 
     const economicoBase =
-      (economico[0] ?? {}) as any;
+      (economico[0] ?? {}) as FilaDW;
 
     const equivalenteBase =
-      (equivalente[0] ?? {}) as any;
+      (equivalente[0] ?? {}) as FilaDW;
 
     const metros = Number(
       resumenBase.metros_avance ?? 0

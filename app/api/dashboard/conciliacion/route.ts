@@ -3,6 +3,9 @@ import { requerirPermiso } from "@/lib/autorizacion";
 import { queryDatabricks } from "@/lib/databricks";
 import { detalleError } from "@/lib/errores";
 
+/** Fila devuelta por Databricks: columnas con nombre y valor sin tipo fijo. */
+type FilaDW = Record<string, unknown>;
+
 function numeroSeguro(valor: unknown) {
   const numero = Number(valor);
 
@@ -149,7 +152,7 @@ export async function GET(request: NextRequest) {
         ${where}
       `);
 
-    const resumenFila: any =
+    const resumenFila: FilaDW =
       Array.isArray(
         resumenResultado
       ) &&
@@ -260,7 +263,7 @@ export async function GET(request: NextRequest) {
         mensualResultado
       )
         ? mensualResultado.map(
-            (fila: any) => ({
+            (fila: FilaDW) => ({
               anio:
                 numeroSeguro(
                   fila.anio
@@ -359,7 +362,7 @@ export async function GET(request: NextRequest) {
         ultimasResultado
       )
         ? ultimasResultado.map(
-            (fila: any) => ({
+            (fila: FilaDW) => ({
               fecha:
                 fila.fecha ?? null,
 
@@ -428,7 +431,7 @@ export async function GET(request: NextRequest) {
       mensual,
       ultimas,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error(
       "Error GET /api/dashboard/conciliacion:",
       error

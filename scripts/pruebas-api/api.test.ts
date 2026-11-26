@@ -44,7 +44,10 @@ const LOTE_EMU = `EMU-${SUFIJO}`;
 const LOTE_PEN = `PEN-${SUFIJO}`;
 
 type Modulo = Record<string, (r: NextRequest) => Promise<Response>>;
-type Resp = { status: number; json: any };
+// Las respuestas JSON de la API se recorren libremente en las aserciones: un único alias sin tipo fijo.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
+type Resp = { status: number; json: Json };
 
 class Cliente {
   cookie = "";
@@ -73,15 +76,15 @@ const supervisor = new Cliente("supervisor");
 const admin = new Cliente("admin");
 const M = (m: unknown) => m as Modulo;
 
-const estado: Record<string, any> = {};
+const estado: Record<string, Json> = {};
 
 function llamadasDatabricks(): { sql: string; params?: Record<string, string> }[] {
-  return ((globalThis as any).__mineblastDatabricks ??= []);
+  return ((globalThis as unknown as { __mineblastDatabricks?: Json[] }).__mineblastDatabricks ??= []);
 }
 
 async function saldo(explosivo: string, lote: string): Promise<number> {
   const r = await polvorin.llamar(M(inventario), "GET", "/api/inventario");
-  const f = r.json.datos.find((x: any) => x.explosivo === explosivo && x.lote === lote);
+  const f = r.json.datos.find((x: Json) => x.explosivo === explosivo && x.lote === lote);
   return f ? Number(f.stock_actual) : NaN;
 }
 
@@ -171,10 +174,10 @@ test("PA07 vale con dos líneas: clave (vale_id, nro_linea) y lote del catálogo
   assert.equal(r.json.lineas, 2);
   estado.valeId = r.json.vale_id;
   const g = await jefe.llamar(M(vales), "GET", "/api/vales?detalle=1");
-  const v = g.json.datos.find((x: any) => x.id === estado.valeId);
+  const v = g.json.datos.find((x: Json) => x.id === estado.valeId);
   assert.equal(v.labor, "O'HIGGINS 2");
   assert.equal(v.turno, "DIA");
-  assert.deepEqual(v.detalle.map((l: any) => l.nro_linea), [1, 2]);
+  assert.deepEqual(v.detalle.map((l: Json) => l.nro_linea), [1, 2]);
   assert.equal(v.detalle[1].unidad, "UN");
 });
 
@@ -206,14 +209,14 @@ test("PA10 despacho: una salida por línea ligada a (vale_id, nro_linea); segund
   const r = await polvorin.llamar(M(despachos), "POST", "/api/despachos", { vale_id: estado.valeId });
   assert.equal(r.status, 201, JSON.stringify(r.json));
   assert.equal(r.json.productos_despachados, 2);
-  assert.deepEqual(r.json.movimientos.map((m: any) => m.nro_linea), [1, 2]);
+  assert.deepEqual(r.json.movimientos.map((m: Json) => m.nro_linea), [1, 2]);
   assert.equal(await saldo("EMULNOR 3000", LOTE_EMU), 380);
   assert.equal(await saldo("PENTEX CILINDRICO 225", LOTE_PEN), 30);
   const otra = await polvorin.llamar(M(despachos), "POST", "/api/despachos", { vale_id: estado.valeId });
   assert.equal(otra.status, 409);
-  const movs = (await polvorin.llamar(M(movimientos), "GET", "/api/movimientos")).json.datos.filter((m: any) => m.vale_id === estado.valeId);
+  const movs = (await polvorin.llamar(M(movimientos), "GET", "/api/movimientos")).json.datos.filter((m: Json) => m.vale_id === estado.valeId);
   assert.equal(movs.length, 2);
-  assert.ok(movs.every((m: any) => m.tipo_movimiento === "DESPACHO" && m.vale_uuid === estado.uuidVale));
+  assert.ok(movs.every((m: Json) => m.tipo_movimiento === "DESPACHO" && m.vale_uuid === estado.uuidVale));
 });
 
 test("PA11 despacho con stock insuficiente → 409 sin cambios parciales (atomicidad)", async () => {
@@ -229,7 +232,7 @@ test("PA11 despacho con stock insuficiente → 409 sin cambios parciales (atomic
   const r = await polvorin.llamar(M(despachos), "POST", "/api/despachos", { vale_id: v.json.vale_id });
   assert.equal(r.status, 409);
   assert.equal(await saldo("PENTEX CILINDRICO 225", LOTE_PEN), 30); // la primera línea no se descontó
-  const g = (await jefe.llamar(M(vales), "GET", "/api/vales")).json.datos.find((x: any) => x.id === v.json.vale_id);
+  const g = (await jefe.llamar(M(vales), "GET", "/api/vales")).json.datos.find((x: Json) => x.id === v.json.vale_id);
   assert.equal(g.estado, "PENDIENTE");
 });
 
@@ -244,7 +247,7 @@ test("PA12 devolución ligada a la línea del vale y limitada a lo despachado", 
   assert.equal(ok.json.stock_actual, 400);
   const resto = await polvorin.llamar(M(movimientos), "POST", "/api/movimientos", { ...base, cantidad: 101, vale_id: estado.valeId });
   assert.equal(resto.status, 409); // quedan 100 por devolver
-  const linea = (await jefe.llamar(M(vales), "GET", "/api/vales?detalle=1")).json.datos.find((x: any) => x.id === estado.valeId).detalle[0];
+  const linea = (await jefe.llamar(M(vales), "GET", "/api/vales?detalle=1")).json.datos.find((x: Json) => x.id === estado.valeId).detalle[0];
   assert.equal(Number(linea.cantidad_despachada), 120);
   assert.equal(Number(linea.cantidad_devuelta), 20);
 });
@@ -262,7 +265,7 @@ test("PA13 conciliación con diferencia y ajuste autorizado por el supervisor", 
   const otra = await supervisor.llamar(M(ajustar), "POST", "/api/conciliacion/ajustar", { conciliacion_id: c.json.conciliacion_id });
   assert.equal(otra.status, 409);
   const lista = (await supervisor.llamar(M(conciliacion), "GET", "/api/conciliacion")).json.datos;
-  const fila = lista.find((x: any) => x.id === c.json.conciliacion_id);
+  const fila = lista.find((x: Json) => x.id === c.json.conciliacion_id);
   assert.equal(fila.estado, "AJUSTADA");
   assert.equal(fila.autoriza_id, "USR-003");
 });
@@ -527,15 +530,15 @@ test("PA33 trazabilidad: el responsable es siempre la persona de la sesión; otr
   });
   assert.equal(r.status, 201);
   const lista = (await polvorin.llamar(M(movimientos), "GET", "/api/movimientos")).json.datos;
-  const m = lista.find((x: any) => x.id === r.json.movimiento_id);
+  const m = lista.find((x: Json) => x.id === r.json.movimiento_id);
   assert.equal(m.responsable, "Encargado Polvorín Demo");
   assert.equal(m.usuario_id, "USR-002");
   assert.match(m.observacion, /Guía 778.*Responsable informado: Nombre Suplantado/);
   // El despacho registra a quien despacha, no al supervisor del vale ni un texto del cliente.
-  const desp = lista.filter((x: any) => x.vale_id === estado.valeId && x.tipo_movimiento === "DESPACHO");
-  assert.ok(desp.length > 0 && desp.every((x: any) => x.responsable === "Encargado Polvorín Demo"));
+  const desp = lista.filter((x: Json) => x.vale_id === estado.valeId && x.tipo_movimiento === "DESPACHO");
+  assert.ok(desp.length > 0 && desp.every((x: Json) => x.responsable === "Encargado Polvorín Demo"));
   // Trazabilidad completa: cada despacho responde explosivo, lote, quién, cuándo y a qué labor.
-  assert.ok(desp.every((x: any) => x.explosivo && x.lote && x.fecha && x.labor === "O'HIGGINS 2" && x.nivel === "N-120" && x.numero_vale === estado.numeroVale));
+  assert.ok(desp.every((x: Json) => x.explosivo && x.lote && x.fecha && x.labor === "O'HIGGINS 2" && x.nivel === "N-120" && x.numero_vale === estado.numeroVale));
 });
 
 /* ------------------------------------------------------------------ */

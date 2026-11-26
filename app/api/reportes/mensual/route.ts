@@ -4,6 +4,9 @@ import { queryDatabricks } from "@/lib/databricks";
 import { resumirOrigen } from "@/lib/origen-datos";
 import { detalleError } from "@/lib/errores";
 
+/** Fila devuelta por Databricks: columnas con nombre y valor sin tipo fijo. */
+type FilaDW = Record<string, unknown>;
+
 function numeroSeguro(valor: unknown) {
   const numero = Number(valor);
 
@@ -302,7 +305,7 @@ export async function GET(request: NextRequest) {
 
     const origen = resumirOrigen(origenResultado);
 
-    const resumenFila: any =
+    const resumenFila: FilaDW =
       Array.isArray(
         resumenResultado
       ) &&
@@ -310,7 +313,7 @@ export async function GET(request: NextRequest) {
         ? resumenResultado[0]
         : {};
 
-    const equivalenteFila: any =
+    const equivalenteFila: FilaDW =
       Array.isArray(
         equivalenteResultado
       ) &&
@@ -318,7 +321,7 @@ export async function GET(request: NextRequest) {
         ? equivalenteResultado[0]
         : {};
 
-    const conciliacionFila: any =
+    const conciliacionFila: FilaDW =
       Array.isArray(
         conciliacionResultado
       ) &&
@@ -361,7 +364,7 @@ export async function GET(request: NextRequest) {
         consumoResultado
       )
         ? consumoResultado.map(
-            (fila: any) => ({
+            (fila: FilaDW) => ({
               explosivo:
                 textoSeguro(
                   fila.explosivo
@@ -380,7 +383,7 @@ export async function GET(request: NextRequest) {
         detalleConciliacionResultado
       )
         ? detalleConciliacionResultado.map(
-            (fila: any) => ({
+            (fila: FilaDW) => ({
               fecha:
                 fila.fecha ?? null,
 
@@ -561,7 +564,7 @@ export async function GET(request: NextRequest) {
         "El historial de prueba se informa separado de los registros reales ingresados en MineBlast Control.",
       ],
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error(
       "Error GET /api/reportes/mensual:",
       error

@@ -43,6 +43,7 @@ import {
   tooltipEtiqueta,
   tooltipItem,
 } from "@/lib/graficos";
+import { useAlMontar } from "@/lib/al-montar";
 
 /* ------------------------------------------------------------------ */
 /* Tipos de las respuestas de la API                                    */
@@ -161,9 +162,7 @@ export default function PanelEjecutivo() {
     }
   }, []);
 
-  useEffect(() => {
-    verificar();
-  }, [verificar]);
+  useAlMontar(() => verificar());
 
   /* 2. Opciones de filtros. */
   useEffect(() => {

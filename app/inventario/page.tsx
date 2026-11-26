@@ -1,7 +1,7 @@
 "use client";
 
 import { fechaLocalISO, marcaLocal } from "@/lib/fechas";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
@@ -15,6 +15,7 @@ import {
 import { useSesion } from "@/components/SesionContext";
 import { mensajeDeError } from "@/lib/cola-offline";
 import { EXPLOSIVOS, unidadDe } from "@/lib/catalogo";
+import { useAlMontar } from "@/lib/al-montar";
 
 type Inventario = {
   id: number;
@@ -155,17 +156,13 @@ export default function InventarioPage() {
     }
   }
 
-  /* Si el tipo seleccionado no está permitido para el perfil, usar el primero que sí lo esté. */
-  useEffect(() => {
-    if (tiposPermitidos.length > 0 && !tiposPermitidos.includes(form.tipo_movimiento)) {
-      setForm((actual) => ({ ...actual, tipo_movimiento: tiposPermitidos[0] }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tiposPermitidos.join(","), form.tipo_movimiento]);
+  /* Si el tipo elegido no está permitido para el perfil, se usa el primero que sí lo esté (valor derivado, sin efecto). */
+  const tipoMovimiento =
+    tiposPermitidos.length > 0 && !tiposPermitidos.includes(form.tipo_movimiento)
+      ? tiposPermitidos[0]
+      : form.tipo_movimiento;
 
-  useEffect(() => {
-    cargarDatos();
-  }, []);
+  useAlMontar(cargarDatos);
 
   const totalProductosConStock = useMemo(() => {
     return inventario.filter(
@@ -230,7 +227,7 @@ export default function InventarioPage() {
       return;
     }
 
-    if (form.tipo_movimiento === "DEVOLUCION" && !form.numero_vale.trim()) {
+    if (tipoMovimiento === "DEVOLUCION" && !form.numero_vale.trim()) {
       setError("Para una devolución indica el número del vale despachado.");
       return;
     }
@@ -254,8 +251,9 @@ export default function InventarioPage() {
           },
           body: JSON.stringify({
             ...form,
+            tipo_movimiento: tipoMovimiento,
             cantidad: Number(form.cantidad),
-            numero_vale: form.tipo_movimiento === "DEVOLUCION" ? form.numero_vale.trim() : undefined,
+            numero_vale: tipoMovimiento === "DEVOLUCION" ? form.numero_vale.trim() : undefined,
           }),
         }
       );
@@ -424,7 +422,7 @@ mensajeDeError(e, "el movimiento", "Error registrando el movimiento.")
 
               <Campo label="Tipo de movimiento">
                 <select
-                  value={form.tipo_movimiento}
+                  value={tipoMovimiento}
                   onChange={(e) =>
                     actualizarCampo(
                       "tipo_movimiento",
@@ -528,7 +526,7 @@ mensajeDeError(e, "el movimiento", "Error registrando el movimiento.")
                 />
               </Campo>
 
-              {form.tipo_movimiento === "DEVOLUCION" && (
+              {tipoMovimiento === "DEVOLUCION" && (
                 <Campo label="N° de vale despachado">
                   <input
                     value={form.numero_vale}

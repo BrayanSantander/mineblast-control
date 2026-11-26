@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   ArrowRight,
@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { Logo } from "@/components/Logo";
+import { useAlMontar } from "@/lib/al-montar";
 
 const CLAVE_USUARIO_RECORDADO = "mineblast.usuario";
 const MOSTRAR_CUENTAS_DEMO =
@@ -49,7 +50,7 @@ export default function LoginPage() {
     estado: "inactiva",
   });
 
-  useEffect(() => {
+  useAlMontar(() => {
     try {
       const guardado = window.localStorage.getItem(CLAVE_USUARIO_RECORDADO);
       if (guardado) setUsuario(guardado);
@@ -65,7 +66,7 @@ export default function LoginPage() {
     } else if (params.get("siguiente")) {
       setAviso("Ingresa para acceder a la página solicitada.");
     }
-  }, []);
+  });
 
   async function solicitarClave() {
     if (!usuario.trim()) {

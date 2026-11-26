@@ -3,7 +3,7 @@ import { requerirPermiso } from "@/lib/autorizacion";
 import { procesarDataWarehouse } from "@/lib/pipeline-dw";
 
 export async function POST(request: NextRequest) {
-  const { usuario: sesion, respuesta: denegado } = await requerirPermiso(request, "SINCRONIZAR");
+  const { respuesta: denegado } = await requerirPermiso(request, "SINCRONIZAR");
   if (denegado) return denegado;
 
   try {

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -41,6 +40,7 @@ import { AvisoDW, type EstadoDW } from "@/components/AvisoDW";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { textoOrigen, type OrigenDatos } from "@/lib/origen-datos";
+import { useAlMontar } from "@/lib/al-montar";
 
 
 type ReporteMetadata = {
@@ -269,10 +269,7 @@ export default function ReportesPage() {
   }
 
 
-  useEffect(() => {
-    verificarDW();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useAlMontar(() => verificarDW());
 
 
   async function cargarReporte() {

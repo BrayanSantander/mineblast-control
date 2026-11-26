@@ -1,7 +1,7 @@
 "use client";
 
 import { fechaLocalISO } from "@/lib/fechas";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CheckCircle2,
   CircleAlert,
@@ -13,6 +13,7 @@ import {
 
 import { usePermiso, useSesion } from "@/components/SesionContext";
 import { mensajeDeError } from "@/lib/cola-offline";
+import { useAlMontar } from "@/lib/al-montar";
 
 type Inventario = {
   id: number;
@@ -117,9 +118,7 @@ export default function ConciliacionPage() {
     }
   }
 
-  useEffect(() => {
-    cargarDatos();
-  }, []);
+  useAlMontar(cargarDatos);
 
   const itemSeleccionado = useMemo(() => {
     return inventario.find(
@@ -516,7 +515,8 @@ mensajeDeError(e, "el ajuste", "Error generando el ajuste.")
             <div className="mt-6 flex justify-end border-t border-line pt-5">
               <button
                 type="submit"
-                disabled={guardando}
+                disabled={guardando || !puedeConciliar}
+                title={puedeConciliar ? undefined : "Tu perfil no registra conciliaciones"}
                 className="btn btn-primary min-w-52 justify-center"
               >
                 <Save size={17} />

@@ -2,8 +2,9 @@
 
 import { fechaLocalISO } from "@/lib/fechas";
 import { detalleLegible, nombreAccion, nombreEntidad } from "@/lib/textos";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Download, Filter, History, RefreshCw, RotateCcw, ShieldCheck } from "lucide-react";
+import { useAlMontar } from "@/lib/al-montar";
 
 type Evento = {
   id: number;
@@ -59,9 +60,7 @@ export default function AuditoriaPage() {
     }
   }, []);
 
-  useEffect(() => {
-    cargar(filtrosVacios);
-  }, [cargar]);
+  useAlMontar(() => cargar(filtrosVacios));
 
   function exportarCsv() {
     const filas = [["N.º", "Fecha y hora", "Usuario", "Acción", "Sobre", "Registro", "Detalle"]].concat(

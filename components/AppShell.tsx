@@ -113,7 +113,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       if (!sesion.autenticado || !sesion.usuario) {
         olvidarSesionLocal();
         if ((window as unknown as { __mineblastCerrando?: boolean }).__mineblastCerrando) return;
-        window.location.assign("/login?motivo=expirada");
+        // Navegación completa a propósito: descarta el estado en memoria de la sesión que terminó.
+        window.location.assign(new URL("/login?motivo=expirada", window.location.origin));
         return;
       }
 
@@ -152,7 +153,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!usuario?.expira) return;
     const restante = usuario.expira * 1000 - Date.now();
-    const t = window.setTimeout(() => window.location.assign("/login?motivo=expirada"), Math.max(restante, 0));
+    const t = window.setTimeout(
+      () => window.location.assign(new URL("/login?motivo=expirada", window.location.origin)),
+      Math.max(restante, 0)
+    );
     return () => window.clearTimeout(t);
   }, [usuario?.expira]);
 
@@ -160,12 +164,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (publica) return;
     const actualizar = () => setEnLinea(navigator.onLine);
-    actualizar();
-    setAhora(new Date());
-    const reloj = window.setInterval(() => setAhora(new Date()), 30_000);
+    const tic = () => setAhora(new Date());
+    // Primera lectura fuera del cuerpo del efecto: el reloj y la red son sistemas externos.
+    const inicio = window.setTimeout(() => {
+      actualizar();
+      tic();
+    }, 0);
+    const reloj = window.setInterval(tic, 30_000);
     window.addEventListener("online", actualizar);
     window.addEventListener("offline", actualizar);
     return () => {
+      window.clearTimeout(inicio);
       window.clearInterval(reloj);
       window.removeEventListener("online", actualizar);
       window.removeEventListener("offline", actualizar);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 
 import { usePermiso, useSesion } from "@/components/SesionContext";
@@ -15,6 +15,7 @@ import {
   RotateCw,
   Truck,
 } from "lucide-react";
+import { useAlMontar } from "@/lib/al-montar";
 
 type Vale = {
   id: number;
@@ -66,10 +67,10 @@ export default function ListaValesPage() {
   const [buscar, setBuscar] = useState("");
 
   /* Búsqueda desde la barra superior: /vales/lista?buscar=123 */
-  useEffect(() => {
+  useAlMontar(() => {
     const q = new URLSearchParams(window.location.search).get("buscar");
     if (q) setBuscar(q);
-  }, []);
+  });
 
   const valesFiltrados = vales.filter(
     (v) =>
@@ -141,9 +142,7 @@ export default function ListaValesPage() {
     }
   }
 
-  useEffect(() => {
-    cargarDatos();
-  }, []);
+  useAlMontar(cargarDatos);
 
   const valesPendientes =
     estadoSincronizacion?.vales?.pendientes ?? 0;

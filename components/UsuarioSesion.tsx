@@ -44,7 +44,7 @@ export default function UsuarioSesionPanel({ usuario }: { usuario: UsuarioSesion
       await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
     } finally {
       // Navegación completa: no queda estado de la sesión anterior en memoria.
-      window.location.assign("/login?motivo=cerrada");
+      window.location.assign(new URL("/login?motivo=cerrada", window.location.origin));
     }
   }
 

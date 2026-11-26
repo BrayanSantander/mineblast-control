@@ -44,6 +44,7 @@ AWS, Databricks o de la empresa), **Propuesto solo en documentación**.
 | ES3-10 | P2 | PDF sin paginación | Encabezado, pie y «Página i de n» en cada página | No verificable aquí (jsPDF no instalado): validar en el equipo A |
 | ES3-11 | P2 | Etiquetas de auditoría | `lib/textos.ts` | E13 |
 | ES3-13 | P2 | Operaciones que confirman saldo en el servidor (despacho, ingreso, conciliación, ajuste) mostraban el error técnico del navegador sin señal | Mensaje «Sin conexión: … no se registró. Inténtalo cuando vuelva la señal» (`mensajeDeError` en `lib/cola-offline.ts`) | E18 |
+| ES3-15 | P3 | `npm run lint` en el equipo A: 40 errores y 6 advertencias (cargas iniciales con `setState` dentro de `useEffect`, `any` en rutas y pruebas, variables sin uso) | Carga inicial con `useAlMontar` (`lib/al-montar.ts`); tipo de movimiento derivado sin efecto; reloj y red leídos fuera del cuerpo del efecto; `FilaDW` en lugar de `any` en rutas; un alias `Json` documentado en las pruebas; el botón de conciliación usa el permiso. Pendiente confirmar `npm run lint` en A | E01–E18, ensayo 8/8, tipos estrictos |
 | ES3-12 | — | Regresión introducida durante esta misma revisión (variable inexistente en la tabla de conciliación) | Detectada por el recorrido E2E antes de entregar y corregida; se agregó una verificación de nombres en las pantallas TSX | E07, `11_nombres_tsx.txt` |
 
 ## 3. Riesgos que se mantienen

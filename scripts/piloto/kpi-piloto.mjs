@@ -144,7 +144,7 @@ for (const k of K) k.estado = k.valor === null ? "SIN DATOS" : k.cumple === null
 const resumen = {
   periodo: { desde: DESDE, hasta: HASTA }, base: BASE, calculado: new Date().toISOString(),
   uso: { vales: vales.length, lineas: detalle.length, despachados: despachos.length, conciliaciones: conc.length, usuarios_activos: usuariosActivos, eventos_auditoria: eventos, logins_fallidos: loginsFallidos, vales_por_dia: porDia },
-  indicadores: K.map(({ cumple, ...k }) => k),
+  indicadores: K.map((k) => Object.fromEntries(Object.entries(k).filter(([campo]) => campo !== "cumple"))),
   disponibilidad: disp,
 };
 
