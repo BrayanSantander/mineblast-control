@@ -1,5 +1,5 @@
 /*
- * MineBlast Control · Recorrido de extremo a extremo en navegador (E01–E17)
+ * MineBlast Control · Recorrido de extremo a extremo en navegador (E01–E18)
  *
  * Recorre las pantallas reales con Chrome (Puppeteer), por rol, como lo haría
  * una persona: escribe en los campos por su etiqueta, confirma diálogos y lee
@@ -400,6 +400,24 @@ await prueba("E17", "Ingreso solo con teclado (Tab y Enter)", "Ingresa sin usar 
   const ruta = new URL(k.url()).pathname;
   await k.browserContext().close();
   return { observado: `Ingresó con teclado y aterrizó en ${ruta}`, evidencia: "" };
+});
+
+await prueba("E18", "Despacho sin señal: no se registra y la pantalla lo explica (el saldo se confirma en el servidor)", "Mensaje «Sin conexión»; el vale sigue pendiente", async () => {
+  const num = `E2E-${SUF}-P`;
+  const v = await api(jefe, "/api/vales", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ numero_vale: num, fecha_vale: HOY, turno: "NOCHE", labor: "Galería E2E", detalle: [{ explosivo: "EMULNOR 3000", cantidad: 5, lote: LOTE }] }) });
+  if (v.status !== 201) throw new Error(`no se creó el vale: ${v.status}`);
+  await polvorin.goto(URL_BASE + "/vales/lista", { waitUntil: "networkidle0" });
+  await polvorin.setOfflineMode(true);
+  const fila = await polvorin.evaluateHandle((n) => [...document.querySelectorAll("tr")].find((tr) => tr.textContent.includes(n)), num);
+  const btn = await fila.asElement().evaluateHandle((tr) => [...tr.querySelectorAll("button")].find((b) => b.textContent.includes("Despachar")));
+  await btn.asElement().click();
+  const t = await esperarTexto(polvorin, /Sin conexión: el despacho/);
+  const ev = await captura(polvorin, "E18_despacho_sin_senal");
+  await polvorin.setOfflineMode(false);
+  const estadoVale = ((await api(polvorin, "/api/vales")).cuerpo.datos ?? []).find((x) => x.numero_vale === num)?.estado;
+  if (estadoVale !== "PENDIENTE") throw new Error(`estado ${estadoVale}`);
+  return { observado: t.split("\n").find((l) => l.includes("Sin conexión: el despacho")).slice(0, 110) + " · vale PENDIENTE", evidencia: ev };
 });
 
 await prueba("E15", "Sin errores de JavaScript en las pantallas recorridas", "0 errores de página", async () => {

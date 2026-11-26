@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { usePermiso, useSesion } from "@/components/SesionContext";
+import { mensajeDeError } from "@/lib/cola-offline";
 import {
   Ban,
   CheckCircle2,
@@ -283,9 +284,7 @@ export default function ListaValesPage() {
       await cargarDatos();
     } catch (e) {
       setError(
-        e instanceof Error
-          ? e.message
-          : "Error realizando el despacho."
+mensajeDeError(e, "el despacho", "Error realizando el despacho.")
       );
     } finally {
       setDespachandoId(null);
@@ -330,7 +329,7 @@ export default function ListaValesPage() {
       setMensaje(resultado.mensaje);
       await cargarDatos();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No fue posible cambiar el estado del vale.");
+      setError(mensajeDeError(e, "el cambio de estado del vale", "No fue posible cambiar el estado del vale."));
     } finally {
       setCambiandoId(null);
     }

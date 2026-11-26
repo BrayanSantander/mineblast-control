@@ -7,6 +7,9 @@ MineBlast Control es el sistema de control administrativo y trazabilidad de expl
 
 ## Despliegue en la nube (AWS)
 
+> **Estado:** preparado, **no desplegado**. El repositorio contiene el `Dockerfile`, los scripts y la guía; no hay
+> infraestructura AWS creada ni se han ejecutado las pruebas IT/IO contra ella.
+
 Ver **[docs/DESPLIEGUE_AWS.md](docs/DESPLIEGUE_AWS.md)**: Amazon ECS Express Mode (Fargate) + Amazon RDS for PostgreSQL +
 AWS Secrets Manager, con `Dockerfile`, script de despliegue (`infra/aws/desplegar.mjs`) y migración de los datos del
 piloto (`npm run db:migrar`). Los controles de seguridad están en **[docs/SEGURIDAD.md](docs/SEGURIDAD.md)**.
@@ -97,12 +100,35 @@ Resumen (detalle y referencias OWASP/NIST/ISO 27001 en [docs/SEGURIDAD.md](docs/
 
 ```bash
 npm run prueba:unitarias        # 17 pruebas: seguridad (TOTP RFC 6238, cifrado, hash, política, entradas), límites, traducción SQL
-npm run prueba:api              # 24 pruebas (PA01–PA24) de la API v2 sobre una SQLite temporal; PostgreSQL con
+npm run prueba:api              # 35 pruebas (PA01–PA35) de la API v2 sobre una SQLite temporal; PostgreSQL con
                                 #   DATABASE_URL=... MINEBLAST_PRUEBAS_BD_DESECHABLE=1
-npm run prueba:dw               # IT01–IT12 contra Databricks (dw y dw_v2)
+npm run prueba:e2e              # 18 pruebas (E01–E18) en Chrome con la app corriendo (requiere puppeteer:
+                                #   npm install --no-save puppeteer); incluye desconexión real del navegador
+npm run prueba:dw               # IT01–IT12 contra Databricks (dw y dw_v2) — requiere credenciales reales
 npm run prueba:io               # IO01–IO10 interoperabilidad AWS ↔ Databricks (ver docs/GUIA_PUESTA_EN_MARCHA.md)
 python3 scripts/pruebas-dw-v2/probar_carga_postgres.py envios.json --psql "psql ..."   # carga del DW v2 sobre PostgreSQL
 ```
+
+Resultados con fecha, entorno y evidencia: **[REPORTE_PRUEBAS_ES3.md](REPORTE_PRUEBAS_ES3.md)**. Las pruebas contra
+Databricks real y AWS no se han ejecutado en esta revisión (bloqueadas por falta de credenciales y despliegue).
+
+### Datos de demostración (ES3)
+
+```bash
+npm run demo:datos                          # crea ./data-demo con lotes, vales DEMO-01xx y conciliaciones
+MINEBLAST_DATA_DIR=data-demo npm run dev    # levanta la app sobre esa base
+```
+
+Los datos de demostración y el dataset 2022–2026 son **sintéticos** (`fuente_origen = SINTETICO_DEMO`) y el panel y el
+reporte lo indican. El script se niega a correr en producción, sobre PostgreSQL sin `MINEBLAST_DEMO_CONFIRMAR=1` o
+sobre una base con datos sin `MINEBLAST_DEMO_FORZAR=1`. Guion de 8 minutos: **[DEMO_ES3_MINEBLAST.md](DEMO_ES3_MINEBLAST.md)**.
+
+### Documentación
+
+[Arquitectura real](docs/ARQUITECTURA.md) · [Seguridad y normativa](docs/SEGURIDAD.md) ·
+[Auditoría técnica ES3](AUDITORIA_TECNICA_ES3.md) · [Cumplimiento de la rúbrica](CUMPLIMIENTO_RUBRICA_ES3.md) ·
+[Databricks](databricks/LEEME.md) · [Despliegue AWS (preparado, no desplegado)](docs/DESPLIEGUE_AWS.md) ·
+variables de entorno en `.env.example`.
 
 Modelo de datos v2 (22 tablas): catálogos (explosivo, lote, labor, turno…), `vale_detalle` con clave
 `(vale_id, nro_linea)` y cada movimiento ligado a su documento de origen (línea de vale o conciliación). Una base

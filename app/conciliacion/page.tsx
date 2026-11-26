@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { usePermiso, useSesion } from "@/components/SesionContext";
+import { mensajeDeError } from "@/lib/cola-offline";
 
 type Inventario = {
   id: number;
@@ -238,9 +239,7 @@ export default function ConciliacionPage() {
       await cargarDatos();
     } catch (e) {
       setError(
-        e instanceof Error
-          ? e.message
-          : "Error registrando la conciliación."
+mensajeDeError(e, "la conciliación", "Error registrando la conciliación.")
       );
     } finally {
       setGuardando(false);
@@ -302,9 +301,7 @@ export default function ConciliacionPage() {
       await cargarDatos();
     } catch (e) {
       setError(
-        e instanceof Error
-          ? e.message
-          : "Error generando el ajuste."
+mensajeDeError(e, "el ajuste", "Error generando el ajuste.")
       );
     } finally {
       setAjustandoId(null);

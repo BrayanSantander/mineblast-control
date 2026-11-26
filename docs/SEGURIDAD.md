@@ -65,11 +65,53 @@ se verifican. Referencias: OWASP ASVS 4.0 (nivel 2), OWASP Top 10 2021, NIST SP 
 | Disponibilidad | Health check `/api/salud`; ECS reemplaza tareas no sanas; escalado 1–3 tareas; Multi-AZ opcional en RDS. |
 | Cuenta AWS | Usuario IAM con MFA (no raíz); roles separados para ejecución (lee solo su secreto) e infraestructura. |
 
+## 6. Controles agregados en la revisión ES3 (26-11-2026)
+
+| Control | Implementación | Prueba |
+|---|---|---|
+| Separación de funciones en el ajuste | Quien registró la conciliación no puede autorizar su ajuste (403 `SEPARACION_FUNCIONES`); un ajuste por conciliación (`AJUSTE_DUPLICADO`) y re-verificación del saldo | PA26, PA28 |
+| Responsable tomado de la sesión | Despacho, devolución, conciliación y ajuste registran como responsable a la persona autenticada; un nombre escrito a mano solo queda como observación | PA33 |
+| Estados del vale en el servidor | Anular (solo PENDIENTE, con motivo; el jefe solo los propios) y cerrar (solo DESPACHADO); un vale cerrado no admite devoluciones | PA31, PA32 |
+| Sesión sin conexión | La tablet recuerda nombre, rol y vencimiento para reabrir la app sin señal; **no guarda token ni clave** y se borra al cerrar sesión o si el servidor la rechaza | E08 |
+| Operaciones que requieren servidor | Sin señal, despacho/ingreso/conciliación/ajuste no se registran y la pantalla lo explica | E18 |
+| Origen del dato | Panel y reporte declaran si los datos son operacionales, sintéticos o mixtos, su fuente y la hora de consulta | PA34, PA35 |
+
+## 7. Normativa y estándares
+
+Esta sección distingue cuatro cosas que no deben confundirse. **MineBlast Control no ha sido sometido a una
+evaluación formal de cumplimiento legal ni a una auditoría o certificación ISO; nada de este documento debe leerse
+como declaración de cumplimiento.**
+
+**a) Obligaciones legales aplicables a la operación (no al software).** Son de la empresa minera y de sus
+responsables; el sistema solo puede apoyar el registro:
+
+| Norma (Chile) | Materia | Relación con el sistema |
+|---|---|---|
+| Ley 17.798 sobre Control de Armas y su texto refundido (Decreto 400/1978) | Control de explosivos, polvorines, consumidores autorizados | El sistema **no reemplaza** los libros, autorizaciones ni informes exigidos a la autoridad fiscalizadora; su registro es un apoyo interno |
+| Reglamento complementario de la Ley 17.798 (DS 83/2007, Defensa) | Almacenamiento, transporte, manipulación y registro de explosivos | Los campos de vale, lote, polvorín y movimiento se diseñaron para facilitar la trazabilidad que el reglamento exige; la validación con el área legal está pendiente |
+| Ley 19.628 sobre protección de la vida privada y Ley 21.719 (nueva ley de datos personales, con entrada en vigencia diferida) | Tratamiento de datos personales de trabajadores (nombre, correo, accesos) | Se minimizan los datos y se registran los accesos; falta la evaluación de la empresa (base de licitud, información a titulares, plazos de conservación) |
+| Ley 21.459 sobre delitos informáticos | Accesos indebidos, alteración de datos | Respaldan el valor de la auditoría sellada como evidencia; no imponen requisitos técnicos al software |
+
+**b) Estándares voluntarios usados como referencia de diseño** (las columnas «Referencia» de las secciones 1–4):
+ISO/IEC 27001 y 27002 (controles de seguridad), ISO/IEC 25010 (calidad del software), OWASP ASVS 4 y OWASP Top 10
+(seguridad de aplicaciones web), NIST SP 800-63B (contraseñas y segundo factor). Citar un control no significa
+cumplir el estándar completo.
+
+**c) Implementado y probado en este repositorio:** autenticación con bloqueo y 2.º factor, RBAC en cada Route
+Handler, separación de funciones, auditoría inmutable y sellada, CSRF por origen, CSP y cabeceras, límite de
+solicitudes, validación de entradas, transacciones con bloqueo, sesión sin conexión sin secretos (pruebas U, PA, E
+y P indicadas en cada tabla).
+
+**d) Pendiente o solo preparado:** cifrado en reposo con KMS, Secrets Manager, red privada de RDS, escaneo de
+imagen en ECR y respaldos automáticos dependen del despliegue en AWS, que **no se ha realizado**; la entidad de
+servicio de Databricks con OAuth M2M está documentada, no ejecutada; revisión legal del registro frente al DS 83/2007,
+evaluación de datos personales y prueba de penetración externa están pendientes.
+
 ## Riesgos residuales y mejoras propuestas
 
 - La CSP usa `'unsafe-inline'` en scripts porque las pantallas son estáticas; una CSP con *nonce* requiere render dinámico de todas las páginas.
 - El límite de solicitudes es por tarea; para un límite global, AWS WAF con regla *rate-based*.
-- Los vales en la cola de la tablet no están cifrados en el navegador; la tablet debe tener bloqueo de pantalla y cuenta de usuario propia.
+- Los vales en la cola de la tablet y la sesión sin conexión (sin token) no están cifrados en el navegador; la tablet debe tener bloqueo de pantalla y cuenta de usuario propia.
 - MFA por TOTP no resiste *phishing* en tiempo real; una mejora futura es WebAuthn/passkeys.
 - La cadena de sellos detecta alteraciones, pero un atacante con control total de la base podría truncar los últimos eventos y rehacer la cabeza; por eso la cabeza se copia a CloudWatch en cada verificación (conviene programar una verificación diaria).
 - No existe registro público de cuentas: solo el administrador las crea, porque un sistema de control de explosivos no debe permitir el autoregistro.

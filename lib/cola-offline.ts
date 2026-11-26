@@ -136,3 +136,15 @@ export function enviarPendientes(usuarioActual: string) {
   }
   return enviando;
 }
+
+/*
+ * Mensaje para una operación que necesita al servidor (despacho, ajuste,
+ * conciliación, ingreso) cuando falla por falta de red: en vez del error
+ * técnico del navegador, explica que no se registró y qué hacer.
+ */
+export function mensajeDeError(e: unknown, operacion: string, porDefecto: string) {
+  if (esErrorDeRed(e)) {
+    return `Sin conexión: ${operacion} necesita confirmar el saldo con el servidor y no se registró. Inténtalo cuando vuelva la señal.`;
+  }
+  return e instanceof Error ? e.message : porDefecto;
+}

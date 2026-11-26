@@ -20,7 +20,7 @@ reporte. No se presentan como operación real de Mina Tránsito.
 | 5 | Databricks: `.env.local` con `DATABRICKS_SERVER_HOSTNAME`, `DATABRICKS_HTTP_PATH` y credencial; scripts `databricks/03_operacional_v2.sql` ejecutado | `/api/analytics/estado` responde `disponible: true` |
 | 6 | Encender el SQL Warehouse 10 minutos antes (arranque en frío de hasta 3 min) | Panel ejecutivo muestra cifras |
 | 7 | Abrir una vez, **con red**, Nuevo vale e Inventario con cada cuenta | El service worker guarda las pantallas para el modo sin conexión |
-| 8 | (Opcional) `npm install --no-save puppeteer` y `npm run prueba:e2e` con la app corriendo sobre una base nueva | 17/17 aprobadas; capturas en `scripts/pruebas-e2e/resultados/` |
+| 8 | (Opcional) `npm install --no-save puppeteer` y `npm run prueba:e2e` con la app corriendo sobre una base nueva | 18/18 aprobadas; capturas en `scripts/pruebas-e2e/resultados/` |
 
 Tenga abiertos de antemano, en pestañas: la app (cuatro ventanas de incógnito o perfiles, una por rol), el
 **Catalog Explorer** de Databricks en `mineblast.operacional.vales` y la carpeta de evidencias de pruebas.

@@ -542,12 +542,13 @@ test("PA33 trazabilidad: el responsable es siempre la persona de la sesión; otr
 /* ------------------------------------------------------------------ */
 
 test("PA34 panel y reporte informan el origen del dato desde el DW (no un texto fijo)", async () => {
-  llamadasDatabricks().length = 0;
+  // No se vacía el registro: lo sincronizado en PA20 sirve después a scripts/pruebas-dw-v2.
+  const desde = llamadasDatabricks().length;
   const d = await supervisor.llamar(M(dashFiltrado), "GET", "/api/dashboard/filtrado?anio=2026&mes=10&turno=DIA");
   assert.equal(d.status, 200, JSON.stringify(d.json));
   assert.ok(d.json.origen_datos, "origen_datos presente");
   assert.equal(d.json.origen_datos.clasificacion, "SIN_DATOS"); // el simulador no devuelve filas
-  const consulta = llamadasDatabricks().find((l) => /GROUP BY COALESCE\(fc\.tipo_dato/.test(l.sql));
+  const consulta = llamadasDatabricks().slice(desde).find((l) => /GROUP BY COALESCE\(fc\.tipo_dato/.test(l.sql));
   assert.ok(consulta, "consulta agrupada por tipo_dato");
   assert.equal(consulta!.params?.turno, "DIA"); // mismo filtro que los indicadores, como parámetro
   const r = await supervisor.llamar(M(reporteMensual), "GET", "/api/reportes/mensual?anio=2026&mes=10");
@@ -555,9 +556,9 @@ test("PA34 panel y reporte informan el origen del dato desde el DW (no un texto 
   assert.notEqual(r.json.metadata.tipo_datos, "PROTOTIPO_VALIDACION");
   assert.equal(r.json.metadata.origen_datos.clasificacion, "SIN_DATOS");
   // Año o mes no enteros no llegan al SQL.
-  llamadasDatabricks().length = 0;
+  const desde2 = llamadasDatabricks().length;
   await supervisor.llamar(M(reporteMensual), "GET", "/api/reportes/mensual?anio=2026&mes=1%20OR%201%3D1");
-  assert.ok(llamadasDatabricks().every((l) => !l.sql.includes("OR 1=1")));
+  assert.ok(llamadasDatabricks().slice(desde2).every((l) => !l.sql.includes("OR 1=1")));
   assert.equal((await jefe.llamar(M(dashFiltrado), "GET", "/api/dashboard/filtrado?anio=2026")).status, 403);
 });
 

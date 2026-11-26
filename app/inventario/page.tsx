@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { useSesion } from "@/components/SesionContext";
+import { mensajeDeError } from "@/lib/cola-offline";
 import { EXPLOSIVOS, unidadDe } from "@/lib/catalogo";
 
 type Inventario = {
@@ -279,9 +280,7 @@ export default function InventarioPage() {
       await cargarDatos();
     } catch (e) {
       setError(
-        e instanceof Error
-          ? e.message
-          : "Error registrando el movimiento."
+mensajeDeError(e, "el movimiento", "Error registrando el movimiento.")
       );
     } finally {
       setGuardando(false);
