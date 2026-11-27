@@ -103,12 +103,14 @@ npm ci
 npm run build && npx tsc --noEmit && npm run lint
 npm run prueba:unitarias
 npm run prueba:api
-# E2E: base nueva + app en desarrollo + Puppeteer sin tocar el lock
-MINEBLAST_DATA_DIR=data-e2e npm run dev            # en otra terminal
-npm install --no-save puppeteer && npm run prueba:e2e
+# E2E: 1) crear las cuentas de prueba en una base nueva (una vez, en desarrollo)
+MINEBLAST_DATA_DIR=data-e2e MINEBLAST_PASSWORD_INICIAL=<clave> MINEBLAST_CUENTAS_PRUEBA=1 npm run dev   # abrir / y detener
+#      2) correr la versión compilada sobre esa base (el service worker no opera en `next dev`)
+npm run build && MINEBLAST_DATA_DIR=data-e2e MINEBLAST_FORZAR_HTTPS=0 MINEBLAST_DATABRICKS_SIMULADO=1 npm run start
+npm install --no-save puppeteer && npm run prueba:e2e -- --clave <clave>
 # Demostración
-npm run demo:datos && MINEBLAST_DATA_DIR=data-demo npm run dev
-node scripts/demo/ensayo.mjs
+npm run demo:datos && npm run build && MINEBLAST_DATA_DIR=data-demo MINEBLAST_FORZAR_HTTPS=0 npm run start
+node scripts/demo/ensayo.mjs --clave <clave mostrada por demo:datos>
 ```
 
 Registre en el informe solo los resultados que obtenga con estos comandos; las cifras de esta página corresponden al

@@ -17,7 +17,7 @@ reporte. No se presentan como operación real de Mina Tránsito.
 | 1 | `npm ci` y `npm run build` | Compila sin errores |
 | 2 | `npm run prueba:unitarias` y `npm run prueba:api` | 17/17 y 36/36 aprobadas (guarde la salida) |
 | 3 | `npm run demo:datos` | Crea `data-demo/` con 7 vales, 21 movimientos y 3 conciliaciones sintéticos, y muestra la clave de las cuentas (anótela) |
-| 4 | Iniciar: `MINEBLAST_DATA_DIR=data-demo npm run dev` (PowerShell: `$env:MINEBLAST_DATA_DIR="data-demo"; npm run dev`) | http://localhost:3000 abre el acceso |
+| 4 | Iniciar **la versión compilada** (el modo sin conexión no funciona con `npm run dev`): `npm run build` y luego, en PowerShell, `$env:MINEBLAST_DATA_DIR="data-demo"; $env:MINEBLAST_FORZAR_HTTPS="0"; npm run start` | http://localhost:3000 abre el acceso |
 | 5 | Databricks: `.env.local` con `DATABRICKS_SERVER_HOSTNAME`, `DATABRICKS_HTTP_PATH` y credencial; scripts `databricks/03_operacional_v2.sql` ejecutado | `/api/analytics/estado` responde `disponible: true` |
 | 6 | Encender el SQL Warehouse 10 minutos antes (arranque en frío de hasta 3 min) | Panel ejecutivo muestra cifras |
 | 7 | Abrir una vez, **con red**, Nuevo vale e Inventario con cada cuenta | El service worker guarda las pantallas para el modo sin conexión |
@@ -87,7 +87,7 @@ admite devoluciones).
 | El modo sin conexión no responde | Verificar que la pantalla se abrió antes con red. Si persiste, mostrar las capturas E08a–E08c | `scripts/pruebas-e2e/resultados/<fecha>/` |
 | Un número de vale ya existe | Usar `DEMO-0203`, `DEMO-0204`… (el sistema rechaza folios repetidos: también es una validación que se puede mostrar) | — |
 | Falla el PDF | Mostrar el reporte en pantalla; explicar que el PDF se genera en el navegador | Captura de un PDF generado en el ensayo |
-| Se cae la aplicación | `MINEBLAST_DATA_DIR=data-demo npm run dev` (los datos persisten en `data-demo/`) | Copia de `data-demo/` hecha tras el ensayo |
+| Se cae la aplicación | Repetir el paso 4 con `npm run start` (los datos persisten en `data-demo/`) | Copia de `data-demo/` hecha tras el ensayo |
 
 Para repetir la demo desde cero: borrar la carpeta `data-demo/` y volver a ejecutar `npm run demo:datos`.
 

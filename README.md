@@ -19,7 +19,7 @@ piloto (`npm run db:migrar`). Los controles de seguridad están en **[docs/SEGUR
 ```bash
 npm install
 cp .env.example .env.local     # definir MINEBLAST_SESSION_SECRET
-npm run dev                    # http://localhost:3000
+npm run dev                    # http://localhost:3000 (desarrollo; el modo sin conexión requiere npm run build + npm run start)
 ```
 
 La primera vez que arranca, la aplicación crea las tablas (en `data/mineblast.db`, o en PostgreSQL si existe `DATABASE_URL`) y, en desarrollo, estas cuentas iniciales (en producción solo se crea `admin`):
@@ -122,7 +122,7 @@ Databricks real y AWS no se han ejecutado en esta revisión (bloqueadas por falt
 
 ```bash
 npm run demo:datos                          # crea ./data-demo y muestra UNA VEZ la clave aleatoria de las cuentas
-MINEBLAST_DATA_DIR=data-demo npm run dev    # levanta la app sobre esa base
+npm run build && MINEBLAST_DATA_DIR=data-demo MINEBLAST_FORZAR_HTTPS=0 npm run start   # versión compilada (necesaria para el modo sin conexión)
 ```
 
 Los datos de demostración y el dataset 2022–2026 son **sintéticos** (`fuente_origen = SINTETICO_DEMO`) y el panel y el

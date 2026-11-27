@@ -61,9 +61,11 @@ const navegador = await puppeteer.launch({
 /* ------------------------------------------------------------------ */
 /* Ayudas                                                               */
 /* ------------------------------------------------------------------ */
+const paginas = [];
 async function nuevaSesion(usuario) {
   const ctx = await navegador.createBrowserContext();
   const page = await ctx.newPage();
+  paginas.push(page);
   await page.setViewport({ width: 1366, height: 900 });
   page.errores = [];
   page.on("pageerror", (e) => page.errores.push(e.message));
@@ -164,6 +166,8 @@ async function prueba(id, nombre, esperado, fn) {
   } catch (e) {
     resultados.push({ id, nombre, esperado, observado: String(e.message || e).slice(0, 300), veredicto: "FALLIDA", evidencia: "", ms: Date.now() - t0 });
     console.log(`✘ ${id} ${nombre} — ${e.message || e}`);
+    // Una prueba fallida no debe arrastrar a las siguientes: se restablece la red en todas las ventanas.
+    await Promise.all(paginas.map((pg) => pg.setOfflineMode(false).catch(() => null)));
   }
 }
 
@@ -278,7 +282,10 @@ await prueba("E08", "Sin conexión real: el vale queda en la tablet, sobrevive a
   await jefe.reload({ waitUntil: "networkidle0" }); // ahora controlada por el service worker
   await jefe.setOfflineMode(true);
   await espera(500);
-  await crearVale(jefe, NUM_OFF, 15);
+  await crearVale(jefe, NUM_OFF, 15).catch((e) => {
+    throw new Error(`${e.message}. Sin red, la pantalla no cargó desde el service worker: ¿la app corre con «npm run dev»? ` +
+      "El modo sin conexión se prueba con la versión compilada (npm run build y npm run start).");
+  });
   await esperarTexto(jefe, /quedó guardado en esta tablet/);
   const ev1 = await captura(jefe, "E08a_sin_conexion_guardado");
   await jefe.reload({ waitUntil: "domcontentloaded" }).catch(() => null);
