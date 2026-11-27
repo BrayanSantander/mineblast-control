@@ -122,7 +122,8 @@ Databricks real y AWS no se han ejecutado en esta revisión (bloqueadas por falt
 
 ```bash
 npm run demo:datos                          # crea ./data-demo y muestra UNA VEZ la clave aleatoria de las cuentas
-npm run build && MINEBLAST_DATA_DIR=data-demo MINEBLAST_FORZAR_HTTPS=0 npm run start   # versión compilada (necesaria para el modo sin conexión)
+npm run build && MINEBLAST_DATA_DIR=data-demo MINEBLAST_PERMITIR_SQLITE=1 MINEBLAST_FORZAR_HTTPS=0 MINEBLAST_COOKIE_INSEGURA=1 npm run start
+#   versión compilada (necesaria para el modo sin conexión), en un puesto local por http con SQLite
 ```
 
 Los datos de demostración y el dataset 2022–2026 son **sintéticos** (`fuente_origen = SINTETICO_DEMO`) y el panel y el

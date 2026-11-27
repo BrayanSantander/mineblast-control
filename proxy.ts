@@ -44,7 +44,7 @@ const produccion = process.env.NODE_ENV === "production";
  * resto de directivas sigue bloqueando scripts de otros orígenes, marcos,
  * objetos y envíos de formularios a terceros.
  */
-function politicaContenido() {
+function politicaContenido(https: boolean) {
   return [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${produccion ? "" : " 'unsafe-eval'"}`,
@@ -58,12 +58,14 @@ function politicaContenido() {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    ...(produccion ? ["upgrade-insecure-requests"] : []),
+    // Solo si la conexión ya es HTTPS: sobre http (puesto local, http://localhost) obligaría al navegador a
+    // pedir los scripts por https a un servidor que no lo atiende y la aplicación quedaría sin JavaScript.
+    ...(produccion && https ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 }
 
 function conCabecerasSeguras(response: NextResponse, https: boolean) {
-  response.headers.set("Content-Security-Policy", politicaContenido());
+  response.headers.set("Content-Security-Policy", politicaContenido(https));
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");

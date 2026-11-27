@@ -17,7 +17,7 @@ reporte. No se presentan como operación real de Mina Tránsito.
 | 1 | `npm ci` y `npm run build` | Compila sin errores |
 | 2 | `npm run prueba:unitarias` y `npm run prueba:api` | 17/17 y 36/36 aprobadas (guarde la salida) |
 | 3 | `npm run demo:datos` | Crea `data-demo/` con 7 vales, 21 movimientos y 3 conciliaciones sintéticos, y muestra la clave de las cuentas (anótela) |
-| 4 | Iniciar **la versión compilada** (el modo sin conexión no funciona con `npm run dev`): `npm run build` y luego, en PowerShell, `$env:MINEBLAST_DATA_DIR="data-demo"; $env:MINEBLAST_FORZAR_HTTPS="0"; npm run start` | http://localhost:3000 abre el acceso |
+| 4 | Iniciar **la versión compilada** (el modo sin conexión no funciona con `npm run dev`): `npm run build` y luego, en PowerShell, `$env:MINEBLAST_DATA_DIR="data-demo"; $env:MINEBLAST_PERMITIR_SQLITE="1"; $env:MINEBLAST_FORZAR_HTTPS="0"; $env:MINEBLAST_COOKIE_INSEGURA="1"; npm run start` (puesto local por http con SQLite; en producción real nada de esto se usa). Supervisor y administrador deben activar el segundo factor con una app autenticadora en su primer ingreso | http://localhost:3000 abre el acceso |
 | 5 | Databricks: `.env.local` con `DATABRICKS_SERVER_HOSTNAME`, `DATABRICKS_HTTP_PATH` y credencial; scripts `databricks/03_operacional_v2.sql` ejecutado | `/api/analytics/estado` responde `disponible: true` |
 | 6 | Encender el SQL Warehouse 10 minutos antes (arranque en frío de hasta 3 min) | Panel ejecutivo muestra cifras |
 | 7 | Abrir una vez, **con red**, Nuevo vale e Inventario con cada cuenta | El service worker guarda las pantallas para el modo sin conexión |

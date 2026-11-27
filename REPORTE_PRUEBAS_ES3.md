@@ -106,10 +106,11 @@ npm run prueba:api
 # E2E: 1) crear las cuentas de prueba en una base nueva (una vez, en desarrollo)
 MINEBLAST_DATA_DIR=data-e2e MINEBLAST_PASSWORD_INICIAL=<clave> MINEBLAST_CUENTAS_PRUEBA=1 npm run dev   # abrir / y detener
 #      2) correr la versión compilada sobre esa base (el service worker no opera en `next dev`)
-npm run build && MINEBLAST_DATA_DIR=data-e2e MINEBLAST_FORZAR_HTTPS=0 MINEBLAST_DATABRICKS_SIMULADO=1 npm run start
+npm run build && MINEBLAST_DATA_DIR=data-e2e MINEBLAST_PERMITIR_SQLITE=1 MINEBLAST_FORZAR_HTTPS=0 MINEBLAST_COOKIE_INSEGURA=1 MINEBLAST_MFA_OBLIGATORIO=0 npm run start
+#      (en producción el simulador de Databricks no opera: E11/E12 verifican el aviso de indisponibilidad)
 npm install --no-save puppeteer && npm run prueba:e2e -- --clave <clave>
 # Demostración
-npm run demo:datos && npm run build && MINEBLAST_DATA_DIR=data-demo MINEBLAST_FORZAR_HTTPS=0 npm run start
+npm run demo:datos && npm run build && MINEBLAST_DATA_DIR=data-demo MINEBLAST_PERMITIR_SQLITE=1 MINEBLAST_FORZAR_HTTPS=0 MINEBLAST_COOKIE_INSEGURA=1 npm run start
 node scripts/demo/ensayo.mjs --clave <clave mostrada por demo:datos>
 ```
 
