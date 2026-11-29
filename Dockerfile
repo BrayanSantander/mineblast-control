@@ -1,6 +1,6 @@
 # MineBlast Control — imagen para Amazon ECS (Fargate) con ECS Express Mode.
 # Construcción:  docker build -t mineblast-control .
-# Prueba local:  docker run -p 3000:3000 --env-file .env.produccion mineblast-control
+# Prueba local:  docker run -p 3001:3000 --env-file .env.produccion -v mineblast-datos:/app/data mineblast-control
 
 # ---------- 1. dependencias (incluye compilador para better-sqlite3)
 FROM node:22-bookworm-slim AS dependencias
@@ -34,6 +34,11 @@ ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pe
 COPY --from=compilacion --chown=node:node /app/public ./public
 COPY --from=compilacion --chown=node:node /app/.next/standalone ./
 COPY --from=compilacion --chown=node:node /app/.next/static ./.next/static
+
+# Carpeta de la base SQLite (solo puesto local o piloto; en AWS se usa RDS). Debe pertenecer a «node»
+# para que la aplicación pueda escribirla sin privilegios; un volumen montado aquí hereda ese dueño.
+RUN mkdir -p /app/data && chown node:node /app/data
+ENV MINEBLAST_DATA_DIR=/app/data
 
 # Sin privilegios de administrador dentro del contenedor.
 USER node

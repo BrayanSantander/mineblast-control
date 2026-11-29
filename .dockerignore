@@ -9,3 +9,8 @@ data
 tsconfig.tsbuildinfo
 .git
 scripts/piloto/respaldos
+data-*
+scripts/pruebas-e2e/resultados
+scripts/pruebas-dw/resultados
+scripts/demo/ensayos
+resultado_*.txt
