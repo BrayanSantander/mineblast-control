@@ -116,3 +116,17 @@ node scripts/demo/ensayo.mjs --clave <clave mostrada por demo:datos>
 
 Registre en el informe solo los resultados que obtenga con estos comandos; las cifras de esta página corresponden al
 entorno C.
+
+
+## Actualización del 29-11-2026 (equipo A)
+
+| Suite | Resultado | Notas |
+|---|---|---|
+| `npm audit` (producción y desarrollo) | 0 vulnerabilidades | Next.js 16.4.6, `npm audit fix`, override de basic-ftp (D35) |
+| lint y build | Sin problemas; Next.js 16.4.6 | |
+| Unitarias / API | 17/17 · 36/36 | |
+| E2E (versión compilada) | 18/18 | |
+| Databricks `npm run prueba:dw` (IT01–IT12) | **12/12** (1.ª ejecución 8/12) | IT03: faltaba ejecutar `04_carga_dw_v2.sql`; IT04: control de grano corregido (D37); IT05: firmas ficticias anonimizadas con autorización (D38); IT12: panel p95 5,79 s → 4,58 s con el warehouse encendido |
+| `04_carga_dw_v2.sql` | Controles 0/0/0; 16 filas de consumo y 4 de conciliación | |
+
+Pendiente: IO01–IO10 y la verificación del despliegue en AWS (fase F5).
