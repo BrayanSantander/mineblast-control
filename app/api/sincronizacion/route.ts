@@ -214,6 +214,8 @@ export async function POST(request: NextRequest) {
   const procesados = { VALE: 0, MOVIMIENTO_INVENTARIO: 0, CONCILIACION: 0 } as Record<string, number>;
   let registrosConError = 0;
   let ultimoError = "";
+  // Distingue «no hay conexión» de «Databricks respondió, pero rechazó la sentencia».
+  let sinConexion = false;
 
   try {
     // Orden: vales (y sus líneas), movimientos y conciliaciones, cada grupo por id.
@@ -237,6 +239,7 @@ export async function POST(request: NextRequest) {
         await marcarError(p, error);
         // Sin conexión o sin credencial: no tiene sentido intentar el resto ahora.
         if (error instanceof DatabricksNoDisponible && error.motivo !== "CONSULTA") {
+          sinConexion = true;
           registrosConError += pendientes.length - pendientes.indexOf(p) - 1;
           break;
         }
@@ -259,7 +262,8 @@ export async function POST(request: NextRequest) {
     }
 
     const total = procesados.VALE + procesados.MOVIMIENTO_INVENTARIO + procesados.CONCILIACION;
-    const estadoGlobal = registrosConError === 0 ? "OK" : total === 0 ? "SIN_CONEXION" : "PARCIAL";
+    const estadoGlobal =
+      registrosConError === 0 ? "OK" : total > 0 ? "PARCIAL" : sinConexion ? "SIN_CONEXION" : "RECHAZADO";
 
     await registrarAuditoria(
       sesion.usuario,
@@ -275,7 +279,9 @@ export async function POST(request: NextRequest) {
           ? "Envío a la central completado."
           : estadoGlobal === "PARCIAL"
             ? "Envío parcial: algunos registros siguen pendientes."
-            : "Sin conexión con la central. Los registros siguen guardados en este equipo y quedan pendientes.",
+            : estadoGlobal === "RECHAZADO"
+              ? "La central respondió, pero rechazó los registros. Siguen guardados en este equipo y pendientes; el detalle técnico está en el registro del servidor."
+              : "Sin conexión con la central. Los registros siguen guardados en este equipo y quedan pendientes.",
       vales_procesados: procesados.VALE,
       movimientos_procesados: procesados.MOVIMIENTO_INVENTARIO,
       conciliaciones_procesadas: procesados.CONCILIACION,

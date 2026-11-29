@@ -69,11 +69,14 @@ FROM mineblast.dw.fact_conciliaciones_inventario f
 LEFT JOIN mineblast.dw.dim_fecha     df ON df.fecha_key     = f.fecha_key
 LEFT JOIN mineblast.dw.dim_explosivo de ON de.explosivo_key = f.explosivo_key;
 
--- V02.6 Grano de fact_consumo_explosivos: una fila por línea de vale
-SELECT vale_id AS linea_origen, COUNT(*) AS filas
+-- V02.6 Grano de fact_consumo_explosivos: una fila por línea de vale.
+-- La línea se identifica por (vale_id, explosivo_key): en lo que carga la aplicación vale_id ya es el
+-- registro_uuid de la línea; en el dataset sintético de validación vale_id es el folio del vale y cada
+-- explosivo del vale es una línea distinta. Un duplicado real (misma línea dos veces) sigue apareciendo aquí.
+SELECT vale_id AS linea_origen, explosivo_key, COUNT(*) AS filas
 FROM mineblast.dw.fact_consumo_explosivos
 WHERE vale_id IS NOT NULL
-GROUP BY vale_id HAVING COUNT(*) > 1;
+GROUP BY vale_id, explosivo_key HAVING COUNT(*) > 1;
 
 -- V02.7 Grano de fact_disparo: una fila por disparo identificado
 SELECT disparo_id, COUNT(*) AS filas

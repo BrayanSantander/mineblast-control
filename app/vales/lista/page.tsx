@@ -206,6 +206,12 @@ export default function ListaValesPage() {
         );
       }
 
+      if (resultado.estado === "RECHAZADO") {
+        throw new Error(
+          `${resultado.mensaje}${resultado.detalle_error && resultado.detalle_error !== "Ver registro del servidor." ? ` Detalle: ${resultado.detalle_error}` : ""}`
+        );
+      }
+
       let texto =
         (resultado.estado === "PARCIAL"
           ? `Envío parcial (${resultado.registros_con_error} registro(s) quedaron pendientes). `
