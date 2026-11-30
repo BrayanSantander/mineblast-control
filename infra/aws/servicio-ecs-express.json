@@ -1,13 +1,13 @@
 {
   "serviceName": "mineblast-control",
   "cluster": "mineblast",
-  "infrastructureRoleArn": "arn:aws:iam::CUENTA:role/ecsInfrastructureRoleForExpressServices",
-  "executionRoleArn": "arn:aws:iam::CUENTA:role/mineblastTaskExecutionRole",
+  "infrastructureRoleArn": "arn:aws:iam::167207871063:role/ecsInfrastructureRoleForExpressServices",
+  "executionRoleArn": "arn:aws:iam::167207871063:role/mineblastTaskExecutionRole",
   "healthCheckPath": "/api/salud",
   "cpu": "512",
   "memory": "1024",
   "primaryContainer": {
-    "image": "CUENTA.dkr.ecr.REGION.amazonaws.com/mineblast-control:VERSION",
+    "image": "167207871063.dkr.ecr.us-east-2.amazonaws.com/mineblast-control:VERSION",
     "containerPort": 3000,
     "awsLogsConfiguration": { "logGroup": "/ecs/mineblast-control", "logStreamPrefix": "ecs" },
     "environment": [
@@ -18,17 +18,17 @@
       { "name": "MINEBLAST_PROXIES_CONFIABLES", "value": "1" },
       { "name": "DATABRICKS_SERVER_HOSTNAME", "value": "dbc-ea1ad31e-4ac2.cloud.databricks.com" },
       { "name": "DATABRICKS_HTTP_PATH", "value": "/sql/1.0/warehouses/84ac3b16f41a8b1f" },
-      { "name": "MINEBLAST_URL_PUBLICA", "value": "https://REEMPLAZAR-CON-LA-URL-DEL-SERVICIO" }
+      { "name": "MINEBLAST_URL_PUBLICA", "value": "https://mi-9b921d73e096412ca7e9b08c30b7162b.ecs.us-east-2.on.aws" }
     ],
     "secrets": [
-      { "name": "DATABASE_URL", "valueFrom": "arn:aws:secretsmanager:REGION:CUENTA:secret:mineblast/produccion-XXXXXX:DATABASE_URL::" },
-      { "name": "MINEBLAST_SESSION_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:CUENTA:secret:mineblast/produccion-XXXXXX:MINEBLAST_SESSION_SECRET::" },
-      { "name": "MINEBLAST_CLAVE_DATOS", "valueFrom": "arn:aws:secretsmanager:REGION:CUENTA:secret:mineblast/produccion-XXXXXX:MINEBLAST_CLAVE_DATOS::" },
-      { "name": "MINEBLAST_PASSWORD_INICIAL", "valueFrom": "arn:aws:secretsmanager:REGION:CUENTA:secret:mineblast/produccion-XXXXXX:MINEBLAST_PASSWORD_INICIAL::" },
-      { "name": "DATABRICKS_CLIENT_ID", "valueFrom": "arn:aws:secretsmanager:REGION:CUENTA:secret:mineblast/produccion-XXXXXX:DATABRICKS_CLIENT_ID::" },
-      { "name": "DATABRICKS_CLIENT_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:CUENTA:secret:mineblast/produccion-XXXXXX:DATABRICKS_CLIENT_SECRET::" }
+      { "name": "DATABASE_URL", "valueFrom": "arn:aws:secretsmanager:us-east-2:167207871063:secret:mineblast/produccion-Zopf50:DATABASE_URL::" },
+      { "name": "MINEBLAST_SESSION_SECRET", "valueFrom": "arn:aws:secretsmanager:us-east-2:167207871063:secret:mineblast/produccion-Zopf50:MINEBLAST_SESSION_SECRET::" },
+      { "name": "MINEBLAST_CLAVE_DATOS", "valueFrom": "arn:aws:secretsmanager:us-east-2:167207871063:secret:mineblast/produccion-Zopf50:MINEBLAST_CLAVE_DATOS::" },
+      { "name": "MINEBLAST_PASSWORD_INICIAL", "valueFrom": "arn:aws:secretsmanager:us-east-2:167207871063:secret:mineblast/produccion-Zopf50:MINEBLAST_PASSWORD_INICIAL::" },
+      { "name": "DATABRICKS_CLIENT_ID", "valueFrom": "arn:aws:secretsmanager:us-east-2:167207871063:secret:mineblast/produccion-Zopf50:DATABRICKS_CLIENT_ID::" },
+      { "name": "DATABRICKS_CLIENT_SECRET", "valueFrom": "arn:aws:secretsmanager:us-east-2:167207871063:secret:mineblast/produccion-Zopf50:DATABRICKS_CLIENT_SECRET::" }
     ]
   },
-  "scalingTarget": { "minTaskCount": 1, "maxTaskCount": 3, "autoScalingMetric": "AVERAGE_CPU", "autoScalingTargetValue": 60 },
+  "scalingTarget": { "minTaskCount": 1, "maxTaskCount": 1, "autoScalingMetric": "AVERAGE_CPU", "autoScalingTargetValue": 60 },
   "tags": [ { "key": "proyecto", "value": "mineblast-control" }, { "key": "empresa", "value": "holesteck" } ]
 }

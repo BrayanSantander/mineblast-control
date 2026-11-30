@@ -157,6 +157,10 @@ function motorPostgres(url: string): Motor {
       ? { ca: fs.readFileSync(ca, "utf8"), rejectUnauthorized: true }
       : { rejectUnauthorized: process.env.NODE_ENV === "production" };
 
+  console.info(
+    `[db] PostgreSQL con TLS ${sinTls ? "desactivado" : ca && fs.existsSync(ca) ? `verificado con ${ca}` : "con certificados raíz del sistema"}`,
+  );
+
   const pool = new pg.Pool({
     connectionString: url.replace(/[?&]sslmode=[^&]*/, ""),
     ssl,

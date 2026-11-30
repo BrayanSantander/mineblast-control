@@ -252,3 +252,14 @@ Databricks se cobra aparte (SQL Warehouse por DBU mientras está encendido; conf
 | «permission denied for table …» al iniciar | Falta `MINEBLAST_OMITIR_DDL=1` con el usuario de mínimo privilegio, o no se ejecutó `permisos-app.sql`. |
 | «Origen de la solicitud no permitido» | Se usa un dominio propio: agréguelo en `MINEBLAST_ORIGENES_PERMITIDOS`. |
 | El panel dice «El Data Warehouse no está disponible» | Revise Client ID/Secret y los permisos de la entidad de servicio (paso 4); el SQL Warehouse debe estar encendido. |
+| `/api/salud` responde 503 y el log dice `SELF_SIGNED_CERT_IN_CHAIN` | La app no pudo leer el certificado raíz de RDS. Corregido en el Dockerfile (carpeta `/app/certs` con permiso 755). Al arrancar, el log debe decir `[db] PostgreSQL con TLS verificado con /app/certs/rds-global-bundle.pem`. |
+| `Connection terminated due to connection timeout` | Falta la regla de entrada 5432 en `mineblast-db-sg` desde el grupo de seguridad del servicio (`mineblast-mineblast-control-vpc-…`). |
+| «Unable to assume the service linked role» al crear el servicio | Cuenta nueva sin `AWSServiceRoleForECS`: `aws iam create-service-linked-role --aws-service-name ecs.amazonaws.com` (o reintentar: lo crea `create-cluster`). |
+| «exceeded the limit on the number of vCPUs» | Cuenta nueva con cuota baja de Fargate. Se usa 1 tarea (`maxTaskCount: 1`). Si un despliegue queda trabado: `aws ecs update-service --desired-count 0`, esperar y luego `--task-definition <última> --desired-count 1 --deployment-configuration "minimumHealthyPercent=0,maximumPercent=200" --force-new-deployment`. |
+| `aws login` no sirve porque la cuenta entra con Google | Crear un usuario IAM solo para la CLI con clave de acceso y `aws configure`; desactivar la clave al terminar. |
+
+## 13. Registro del despliegue real (30-11-2026)
+
+- Región `us-east-2` (Ohio); RDS PostgreSQL `mineblast-db`; secreto `mineblast/produccion`; ECR `mineblast-control`; servicio ECS Express `mineblast/mineblast-control` (0,5 vCPU, 1 GB).
+- Versiones: v1.0.0–v1.0.2 no conectaron (rol vinculado ausente; certificado ilegible). **v1.0.3** (definición `:4`) en ejecución.
+- Verificación: log `[db] PostgreSQL con TLS verificado con /app/certs/rds-global-bundle.pem`; `GET /api/salud` → `{"estado":"ok","base":"ok","motor":"postgres","ms":1}`.

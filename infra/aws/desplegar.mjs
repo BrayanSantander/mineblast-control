@@ -4,7 +4,7 @@
  *
  * Requisitos: Docker Desktop y AWS CLI v2 autenticada (aws configure o aws sso login).
  * Uso:
- *   node infra/aws/desplegar.mjs v1.0.0              (región por defecto sa-east-1)
+ *   node infra/aws/desplegar.mjs v1.0.0              (región por defecto us-east-2)
  *   AWS_REGION=us-east-1 node infra/aws/desplegar.mjs v1.0.1
  *
  * Antes de la primera vez complete infra/aws/servicio-ecs-express.json
@@ -21,12 +21,12 @@ if (!version) {
   console.error("Indique la versión de la imagen, por ejemplo: node infra/aws/desplegar.mjs v1.0.0");
   process.exit(1);
 }
-const region = process.env.AWS_REGION || "sa-east-1";
+const region = process.env.AWS_REGION || "us-east-2";
 const repo = "mineblast-control";
 const cluster = "mineblast";
 const servicio = "mineblast-control";
 
-const sh = (cmd, args, opciones = {}) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["pipe", "pipe", "inherit"], ...opciones }).trim();
+const sh = (cmd, args, opciones = {}) => (execFileSync(cmd, args, { encoding: "utf8", stdio: ["pipe", "pipe", "inherit"], ...opciones }) ?? "").trim();
 const aws = (...args) => sh("aws", [...args, "--region", region]);
 
 const cuenta = aws("sts", "get-caller-identity", "--query", "Account", "--output", "text");

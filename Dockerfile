@@ -26,9 +26,11 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    MINEBLAST_DB_CA=/app/certs/rds-global-bundle.pem
+    MINEBLAST_DB_CA=/app/certs/rds-global-bundle.pem \
+    NODE_EXTRA_CA_CERTS=/app/certs/rds-global-bundle.pem
 
 # Certificados raíz de Amazon RDS: la conexión a PostgreSQL verifica el servidor (TLS).
+# ADD --chmod también deja la carpeta en 644 (sin permiso de paso): se corrige más abajo a 755.
 ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
 
 COPY --from=compilacion --chown=node:node /app/public ./public
@@ -37,7 +39,8 @@ COPY --from=compilacion --chown=node:node /app/.next/static ./.next/static
 
 # Carpeta de la base SQLite (solo puesto local o piloto; en AWS se usa RDS). Debe pertenecer a «node»
 # para que la aplicación pueda escribirla sin privilegios; un volumen montado aquí hereda ese dueño.
-RUN mkdir -p /app/data && chown node:node /app/data
+RUN mkdir -p /app/data && chown node:node /app/data \
+    && chmod 755 /app/certs && chmod 644 /app/certs/rds-global-bundle.pem
 ENV MINEBLAST_DATA_DIR=/app/data
 
 # Sin privilegios de administrador dentro del contenedor.
