@@ -263,3 +263,4 @@ Databricks se cobra aparte (SQL Warehouse por DBU mientras está encendido; conf
 - Región `us-east-2` (Ohio); RDS PostgreSQL `mineblast-db`; secreto `mineblast/produccion`; ECR `mineblast-control`; servicio ECS Express `mineblast/mineblast-control` (0,5 vCPU, 1 GB).
 - Versiones: v1.0.0–v1.0.2 no conectaron (rol vinculado ausente; certificado ilegible). **v1.0.3** (definición `:4`) en ejecución.
 - Verificación: log `[db] PostgreSQL con TLS verificado con /app/certs/rds-global-bundle.pem`; `GET /api/salud` → `{"estado":"ok","base":"ok","motor":"postgres","ms":1}`.
+| Panel: «access_denied (Scopes 'all-apis' are not assigned to the client …)» | El secreto OAuth de la entidad tiene alcance restringido (`sql`). Desde v1.0.4 la aplicación pide el token con alcance `sql` (variable opcional `DATABRICKS_OAUTH_SCOPE`); antes lo pedía el conector con `all-apis` (defecto D39). |

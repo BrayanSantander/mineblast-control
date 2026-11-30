@@ -99,28 +99,50 @@ async function cerrarConexion() {
   if (c) await c.close().catch(() => {});
 }
 
+/*
+ * OAuth máquina a máquina (entidad de servicio). El token se pide aquí, con el
+ * flujo client_credentials y el alcance mínimo «sql» (DATABRICKS_OAUTH_SCOPE),
+ * en lugar de dejarlo al conector: el conector pide siempre «all-apis», que un
+ * secreto con alcance restringido rechaza (defecto D39, despliegue en AWS).
+ */
+let tokenM2M: { valor: string; vence: number } | null = null;
+
+async function obtenerTokenM2M(): Promise<string> {
+  if (tokenM2M && Date.now() < tokenM2M.vence) return tokenM2M.valor;
+  const id = process.env.DATABRICKS_CLIENT_ID ?? "";
+  const secreto = process.env.DATABRICKS_CLIENT_SECRET ?? "";
+  const alcance = process.env.DATABRICKS_OAUTH_SCOPE || "sql";
+  const r = await fetch(`https://${host}/oidc/v1/token`, {
+    method: "POST",
+    headers: {
+      Authorization: "Basic " + Buffer.from(`${id}:${secreto}`).toString("base64"),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ grant_type: "client_credentials", scope: alcance }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string; error_description?: string };
+  if (!r.ok || !j.access_token) {
+    throw new Error(`${j.error ?? "HTTP " + r.status} (${j.error_description ?? "sin detalle"})`);
+  }
+  // Se renueva un minuto antes de que venza (los tokens duran 1 hora).
+  tokenM2M = { valor: j.access_token, vence: Date.now() + Math.max(60, (j.expires_in ?? 3600) - 60) * 1000 };
+  return tokenM2M.valor;
+}
+
 async function obtenerConexion(): Promise<Conexion> {
-  if (conexion && Date.now() - conectadaEn < RENOVAR_CADA_MS) {
+  const m2m = Boolean(process.env.DATABRICKS_CLIENT_ID && process.env.DATABRICKS_CLIENT_SECRET);
+  const tokenVencido = m2m && (!tokenM2M || Date.now() >= tokenM2M.vence);
+  if (conexion && !tokenVencido && Date.now() - conectadaEn < RENOVAR_CADA_MS) {
     return conexion;
   }
 
   await cerrarConexion();
-  const m2m = Boolean(process.env.DATABRICKS_CLIENT_ID && process.env.DATABRICKS_CLIENT_SECRET);
-  const token = m2m ? "" : obtenerToken();
 
   try {
+    const token = m2m ? await obtenerTokenM2M() : obtenerToken();
     cliente = new DBSQLClient();
-    conexion = await cliente.connect(
-      m2m
-        ? ({
-            host,
-            path: httpPath,
-            authType: "databricks-oauth",
-            oauthClientId: process.env.DATABRICKS_CLIENT_ID,
-            oauthClientSecret: process.env.DATABRICKS_CLIENT_SECRET,
-          } as unknown as Parameters<DBSQLClient["connect"]>[0])
-        : { host, path: httpPath, token }
-    );
+    conexion = await cliente.connect({ host, path: httpPath, token });
     conectadaEn = Date.now();
     return conexion;
   } catch (error) {
@@ -201,6 +223,7 @@ export async function queryDatabricks(sql: string, parametros?: ParametrosDatabr
 
     // Token vencido: se renueva la conexión y se reintenta una sola vez.
     if (esErrorDeCredencial(error)) {
+      tokenM2M = null;
       await cerrarConexion();
       return await ejecutar(sql, params);
     }

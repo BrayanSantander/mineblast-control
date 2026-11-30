@@ -51,7 +51,8 @@ for (const f of [".env.local", ".env"]) {
 const URL_BASE = (arg("url", "") || "").replace(/\/$/, "");
 const HOST = process.env.DATABRICKS_SERVER_HOSTNAME || "dbc-ea1ad31e-4ac2.cloud.databricks.com";
 const HTTP_PATH = process.env.DATABRICKS_HTTP_PATH || "/sql/1.0/warehouses/84ac3b16f41a8b1f";
-const ENTIDAD = arg("entidad", "mineblast-app");
+// En Unity Catalog una entidad de servicio se nombra por su Application ID (UUID), no por su nombre visible.
+const ENTIDAD = arg("entidad", process.env.DATABRICKS_CLIENT_ID || "mineblast-app");
 const sello = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const SALIDA = path.join(AQUI, "resultados", sello);
 fs.mkdirSync(SALIDA, { recursive: true });
@@ -71,7 +72,10 @@ async function sesion(usuario, password, codigo) {
     headers: { "Content-Type": "application/json", Origin: URL_BASE },
     body: JSON.stringify({ usuario, password, ...(codigo ? { codigo } : {}) }),
   });
-  if (!r.ok) throw new Error(`login ${usuario}: HTTP ${r.status}`);
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(`login ${usuario}: HTTP ${r.status}${j.codigo ? " " + j.codigo : ""}`);
+  }
   return (r.headers.get("set-cookie") || "").split(";")[0];
 }
 async function api(cookie, ruta, metodo = "GET", cuerpo) {
@@ -135,7 +139,14 @@ let cookieSup = "";
 if (URL_BASE) {
   try {
     // En producción el supervisor tiene segundo factor: --codigo 123456 (código vigente de la app autenticadora).
-    cookieSup = await sesion(arg("usuario", "supervisor"), arg("password", process.env.MINEBLAST_PASSWORD || ""), arg("codigo", ""));
+    // El código del 2.º factor dura 30 s: si no viene en --codigo, se pide justo antes de iniciar sesión.
+    let codigo = arg("codigo", "");
+    if (!codigo && process.stdin.isTTY) {
+      const rl = (await import("node:readline/promises")).createInterface({ input: process.stdin, output: process.stdout });
+      codigo = (await rl.question("Código de 6 dígitos del autenticador (Enter si no usa MFA): ")).trim();
+      rl.close();
+    }
+    cookieSup = await sesion(arg("usuario", "supervisor"), arg("password", process.env.MINEBLAST_PASSWORD || ""), codigo);
     const r = await api(cookieSup, "/api/analytics/estado?reintentar=1");
     guardar("IO02_estado_databricks.json", r);
     registrar("IO02", "Autenticación OAuth desde ECS", "La aplicación consulta Databricks con la entidad de servicio",
@@ -241,12 +252,24 @@ if (URL_BASE && cookieSup) {
   const hoy = new Date();
   const ruta = `/api/dashboard/filtrado?anio=${hoy.getFullYear()}&mes=${hoy.getMonth() + 1}`;
   const t = [];
-  for (let i = 0; i < Number(arg("repeticiones", "30")); i++) t.push((await api(cookieSup, ruta)).ms);
+  const estados = [];
+  for (let i = 0; i < Number(arg("repeticiones", "30")); i++) {
+    const r = await api(cookieSup, ruta);
+    t.push(r.ms);
+    estados.push(r.status);
+  }
+  const fallidas = estados.filter((e) => e !== 200).length;
   const c = t.slice(1).sort((a, b) => a - b);
   const p95 = c[Math.max(0, Math.ceil(0.95 * c.length) - 1)];
-  guardar("IO08_latencias.json", { ruta, tiempos_ms: t.map(Math.round), p95_ms: Math.round(p95) });
-  registrar("IO08", "Latencia de extremo a extremo", "p95 ≤ 5 s con el warehouse encendido",
-    `p95 ${Math.round(p95)} ms en ${t.length} consultas (primera ${Math.round(t[0])} ms)`, p95 <= 5000 ? "CONFORME" : "NO CONFORME", "IO08_latencias.json");
+  guardar("IO08_latencias.json", { ruta, estados_http: estados, tiempos_ms: t.map(Math.round), p95_ms: Math.round(p95) });
+  // Una respuesta 401/403/5xx es rápida pero no mide el panel: solo cuentan las consultas con HTTP 200.
+  if (fallidas) {
+    registrar("IO08", "Latencia de extremo a extremo", "p95 ≤ 5 s con respuestas HTTP 200",
+      `${fallidas} de ${t.length} consultas sin HTTP 200 (p. ej. ${estados.find((e) => e !== 200)}); use una cuenta con VER_DASHBOARD (supervisor)`, "NO CONFORME", "IO08_latencias.json");
+  } else {
+    registrar("IO08", "Latencia de extremo a extremo", "p95 ≤ 5 s con el warehouse encendido",
+      `p95 ${Math.round(p95)} ms en ${t.length} consultas HTTP 200 (primera ${Math.round(t[0])} ms)`, p95 <= 5000 ? "CONFORME" : "NO CONFORME", "IO08_latencias.json");
+  }
 } else registrar("IO08", "Latencia de extremo a extremo", "—", "Falta --url o la sesión de supervisor", "PENDIENTE");
 
 /* IO09 Base sin acceso público: conexión TCP desde fuera de la VPC debe fallar */
