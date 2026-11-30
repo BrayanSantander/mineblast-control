@@ -3,8 +3,9 @@
 -- (npm run db:migrar o npm run db:esquema con la cadena del usuario maestro).
 -- Luego la aplicación se configura con DATABASE_URL de mineblast_app y MINEBLAST_OMITIR_DDL=1.
 
--- 1. Usuario de la aplicación (reemplace la clave; guárdela solo en AWS Secrets Manager).
-CREATE ROLE mineblast_app LOGIN PASSWORD 'REEMPLAZAR-POR-CLAVE-LARGA-Y-ALEATORIA';
+-- 1. Usuario de la aplicación. La clave NO se escribe en este archivo: se pasa al ejecutarlo con psql
+--    (psql -v clave_app=... -f permisos-app.sql) y se guarda solo en AWS Secrets Manager.
+CREATE ROLE mineblast_app LOGIN PASSWORD :'clave_app';
 
 -- 2. Puede conectarse y usar el esquema, pero no crear ni alterar objetos.
 GRANT CONNECT ON DATABASE mineblast TO mineblast_app;

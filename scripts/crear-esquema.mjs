@@ -7,9 +7,11 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const proyecto = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+// fileURLToPath: funciona en Windows aunque la carpeta tenga espacios o paréntesis.
+const proyecto = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const esbuild = require(process.env.ESBUILD_PATH || "esbuild");
 const salida = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mb-esquema-")), "esquema.cjs");
 await esbuild.build({

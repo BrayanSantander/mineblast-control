@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const version = process.argv[2];
 if (!version) {
@@ -48,7 +49,7 @@ sh("docker", ["push", imagen], { stdio: "inherit" });
 
 console.log("4/4 Servicio ECS Express Mode");
 const plantilla = fs
-  .readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "servicio-ecs-express.json"), "utf8")
+  .readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "servicio-ecs-express.json"), "utf8")
   .replaceAll("CUENTA", cuenta)
   .replaceAll("REGION", region)
   .replaceAll("VERSION", version);
