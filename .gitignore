@@ -51,3 +51,10 @@ scripts/pruebas-e2e/resultados/
 data-demo/
 data-e2e/
 scripts/demo/ensayos/
+
+# resultados de pruebas locales (pueden contener datos de cuentas y rutas del equipo)
+scripts/pruebas-dw/resultados/
+scripts/pruebas-io/resultados/
+scripts/pruebas-api/resultados/
+resultado_*.txt
+data-*/
