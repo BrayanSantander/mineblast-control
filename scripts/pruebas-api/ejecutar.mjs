@@ -1,4 +1,4 @@
-// Compila las pruebas de la API (PA01–PA24) con esbuild y las ejecuta con node --test.
+// Compila las pruebas de la API (PA01–PA37) con esbuild y las ejecuta con node --test.
 //   npm run prueba:api                → SQLite temporal (no toca data/mineblast.db)
 //   DATABASE_URL=... MINEBLAST_PRUEBAS_BD_DESECHABLE=1 npm run prueba:api → PostgreSQL de prueba
 import { createRequire } from "node:module";

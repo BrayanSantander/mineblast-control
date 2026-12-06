@@ -20,6 +20,7 @@ import { NextRequest } from "next/server";
 
 import * as login from "../../app/api/auth/login/route";
 import * as vales from "../../app/api/vales/route";
+import * as supervisores from "../../app/api/vales/supervisores/route";
 import * as despachos from "../../app/api/despachos/route";
 import * as estadoVale from "../../app/api/vales/estado/route";
 import * as dashFiltrado from "../../app/api/dashboard/filtrado/route";
@@ -590,4 +591,25 @@ test("PA36 una cuenta con la clave pública del prototipo solo puede usarse para
   // No se puede volver a fijar la misma clave.
   const mismo = await p.llamar(M(password), "POST", "/api/auth/password", { actual: "mineblast123", nueva: "mineblast123", confirmacion: "mineblast123" });
   assert.equal(mismo.status, 400, JSON.stringify(mismo.json));
+});
+
+/* PA37 · Supervisor elegido de la lista de cuentas registradas */
+
+test("PA37 el supervisor del vale se elige entre las cuentas registradas; un nombre escrito a mano se rechaza", async () => {
+  const lista = await jefe.llamar(M(supervisores), "GET", "/api/vales/supervisores");
+  assert.equal(lista.status, 200, JSON.stringify(lista.json));
+  const nombres = lista.json.datos.map((s: Json) => s.nombre);
+  const fila = await db.uno<{ nombre: string }>(`SELECT nombre FROM usuario WHERE usuario = 'supervisor'`);
+  assert.ok(fila && nombres.includes(fila.nombre), "la lista incluye la cuenta de supervisor");
+  assert.equal((await polvorin.llamar(M(supervisores), "GET", "/api/vales/supervisores")).status, 403);
+
+  const base = { fecha_vale: HOY, turno: "DIA", labor: "L1", detalle: [{ explosivo: "EMULNOR 3000", cantidad: 1 }] };
+  const elegido = await jefe.llamar(M(vales), "POST", "/api/vales", { ...base, numero_vale: `V-${SUFIJO}-S1`, supervisor: fila!.nombre });
+  assert.equal(elegido.status, 201, JSON.stringify(elegido.json));
+  const guardado = await db.uno<{ supervisor: string }>(`SELECT supervisor FROM vale WHERE id = ?`, elegido.json.vale_id);
+  assert.equal(guardado?.supervisor, fila!.nombre);
+
+  const escrito = await jefe.llamar(M(vales), "POST", "/api/vales", { ...base, numero_vale: `V-${SUFIJO}-S2`, supervisor: "Nombre Inventado" });
+  assert.equal(escrito.status, 400, JSON.stringify(escrito.json));
+  assert.match(escrito.json.error, /no está registrado/);
 });

@@ -92,8 +92,18 @@ export async function POST(request: NextRequest) {
     const capturadoSinConexion =
       typeof body.capturado_en === "string" && !Number.isNaN(Date.parse(body.capturado_en)) ? body.capturado_en : null;
 
+    const supervisor = String(body.supervisor ?? "").trim() || null;
+
     const resultado = await db.transaccion(async () => {
       const valeUuid = uuidCliente ?? randomUUID();
+      if (supervisor) {
+        // Se acepta también una cuenta desactivada después de capturar el vale sin conexión.
+        const registrado = await db.uno<{ id: string }>(
+          `SELECT id FROM usuario WHERE rol = 'SUPERVISOR' AND nombre = ?`,
+          supervisor
+        );
+        if (!registrado) throw new ErrorNegocio(400, `El supervisor ${supervisor} no está registrado en el sistema.`);
+      }
       const turnoId = await turnoPorCodigo(body.turno);
       const laborId = await obtenerOCrearLabor(body.sector, body.labor, body.nivel);
 
@@ -124,7 +134,7 @@ export async function POST(request: NextRequest) {
         sesion.id,
         body.tipo || null,
         body.tipo_diagrama || null,
-        body.supervisor || null
+        supervisor
       );
 
       // Relación identificadora: cada línea toma la PK del vale y su número correlativo.

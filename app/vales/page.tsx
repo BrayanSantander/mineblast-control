@@ -4,7 +4,7 @@ import { fechaLocalISO } from "@/lib/fechas";
 import { esErrorDeRed, guardarPendiente } from "@/lib/cola-offline";
 import { useSesion } from "@/components/SesionContext";
 import { EXPLOSIVOS, unidadDe } from "@/lib/catalogo";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -33,6 +33,36 @@ function productoVacio(): Producto {
 
 const hoy = fechaLocalISO();
 
+type Supervisor = { id: string; nombre: string; cargo: string | null };
+
+// Última lista recibida: permite elegir el supervisor también sin conexión.
+const CLAVE_SUPERVISORES = "mineblast.supervisores";
+
+function supervisoresGuardados(): Supervisor[] {
+  try {
+    const lista = JSON.parse(window.localStorage.getItem(CLAVE_SUPERVISORES) ?? "[]");
+    return Array.isArray(lista) ? lista : [];
+  } catch {
+    return [];
+  }
+}
+
+async function cargarSupervisores(): Promise<Supervisor[]> {
+  try {
+    const r = await fetch("/api/vales/supervisores", { cache: "no-store" });
+    if (!r.ok) return supervisoresGuardados();
+    const { datos } = (await r.json()) as { datos: Supervisor[] };
+    try {
+      window.localStorage.setItem(CLAVE_SUPERVISORES, JSON.stringify(datos));
+    } catch {
+      // Sin almacenamiento local la lista sigue disponible mientras la página esté abierta.
+    }
+    return datos;
+  } catch {
+    return supervisoresGuardados();
+  }
+}
+
 export default function NuevoValePage() {
   const sesion = useSesion();
   const [form, setForm] = useState({
@@ -51,6 +81,18 @@ export default function NuevoValePage() {
   const [productos, setProductos] = useState<Producto[]>([
     productoVacio(),
   ]);
+
+  const [supervisores, setSupervisores] = useState<Supervisor[]>([]);
+
+  useEffect(() => {
+    let vigente = true;
+    cargarSupervisores().then((lista) => {
+      if (vigente) setSupervisores(lista);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, []);
 
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState("");
@@ -475,7 +517,7 @@ export default function NuevoValePage() {
               </Campo>
 
               <Campo label="Supervisor">
-                <input
+                <select
                   value={form.supervisor}
                   onChange={(e) =>
                     actualizarCampo(
@@ -483,9 +525,21 @@ export default function NuevoValePage() {
                       e.target.value
                     )
                   }
-                  className="mine-input"
-                  placeholder="Nombre del supervisor"
-                />
+                  className="mine-select"
+                  disabled={supervisores.length === 0}
+                >
+                  <option value="">
+                    {supervisores.length === 0
+                      ? "No hay supervisores registrados"
+                      : "Seleccione un supervisor"}
+                  </option>
+
+                  {supervisores.map((s) => (
+                    <option key={s.id} value={s.nombre}>
+                      {s.cargo ? `${s.nombre} · ${s.cargo}` : s.nombre}
+                    </option>
+                  ))}
+                </select>
               </Campo>
 
             </div>
