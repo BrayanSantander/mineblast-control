@@ -76,8 +76,6 @@ function itemDeRuta(pathname: string) {
   return null;
 }
 
-
-
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const router = useRouter();

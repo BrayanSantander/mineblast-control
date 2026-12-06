@@ -58,9 +58,7 @@ const navegador = await puppeteer.launch({
   args: ["--no-sandbox", "--disable-dev-shm-usage"],
 });
 
-/* ------------------------------------------------------------------ */
 /* Ayudas                                                               */
-/* ------------------------------------------------------------------ */
 const paginas = [];
 async function nuevaSesion(usuario) {
   const ctx = await navegador.createBrowserContext();
@@ -173,9 +171,7 @@ async function prueba(id, nombre, esperado, fn) {
 
 console.log(`MineBlast Control · recorrido E2E contra ${URL_BASE} · lote ${LOTE}\n`);
 
-/* ------------------------------------------------------------------ */
 /* Recorrido                                                            */
-/* ------------------------------------------------------------------ */
 const anonimo = await nuevaSesion();
 await prueba("E01", "Clave incorrecta: no ingresa y explica el error", "Sigue en /login con mensaje de error", async () => {
   await ingresar(anonimo, "jefeturno", "clave-incorrecta-123");

@@ -161,7 +161,6 @@ async function api(ruta, metodo = "GET") {
   return { status: r.status, ms, json };
 }
 
-/* ======================================================================= */
 console.log(`MineBlast Control · pruebas de integración · período ${ANIO}-${String(MES).padStart(2, "0")}`);
 console.log(`Warehouse: ${HOST}${HTTP_PATH} · Aplicación: ${URL_BASE}\n`);
 

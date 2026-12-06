@@ -1,10 +1,8 @@
--- =====================================================================
 -- MineBlast Control · V06 Data Warehouse v2 (mineblast.dw_v2)
 -- Solo lectura. Lo ejecuta scripts/pruebas-dw/ejecutar.mjs (IT02–IT05) y
 -- también puede correrse a mano en el SQL Editor. Cada consulta debe dar 0
 -- en todas sus columnas numéricas salvo las marcadas "informativo".
 -- SQL estándar: probado también en PostgreSQL (scripts/pruebas-dw-v2).
--- =====================================================================
 
 -- V06.1 Completitud operacional -> dw_v2: líneas despachadas sin hecho (por folio y línea)
 SELECT COUNT(*) AS lineas_sin_hecho

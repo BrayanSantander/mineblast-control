@@ -1,10 +1,8 @@
--- =====================================================================
 -- MineBlast Control · Data Warehouse v2 en Databricks (AWS, Unity Catalog)
 -- Ejecutar completo en el SQL Editor de Databricks (botón «Run all»).
 -- Usa el catálogo existente «mineblast» y crea el esquema nuevo «dw_v2»,
 -- separado del esquema «dw» que hoy usa la aplicación: no modifica nada existente.
 -- Se puede volver a ejecutar: primero borra y luego recrea las tablas de dw_v2.
--- =====================================================================
 
 USE CATALOG mineblast;
 CREATE SCHEMA IF NOT EXISTS dw_v2 COMMENT 'Data Warehouse MineBlast Control, modelo dimensional v2';

@@ -29,8 +29,6 @@ export const HORAS_CLAVE_TEMPORAL = Math.max(1, Number(process.env.MINEBLAST_HOR
 
 /* Las tablas y las cuentas iniciales se crean en lib/esquema.ts. */
 
-/* ------------------------------------------------------------------ */
-
 export type FilaUsuario = {
   id: string;
   usuario: string;
@@ -93,9 +91,7 @@ export async function registrarAuditoria(usuario: string, accion: string, entida
   (await db.ejecutar(`INSERT INTO auditoria (registro_uuid, usuario, accion, entidad, registro_id, detalle) VALUES (?, ?, ?, ?, ?, ?)`, randomUUID(), usuario, accion, entidad, registroId, detalle));
 }
 
-/* ------------------------------------------------------------------ */
 /* Autenticación                                                        */
-/* ------------------------------------------------------------------ */
 
 export type ResultadoLogin =
   | { ok: true; usuario: FilaUsuario }
@@ -308,9 +304,7 @@ export async function asignarPasswordTemporal(usuarioId: string) {
   return { password, expira };
 }
 
-/* ------------------------------------------------------------------ */
 /* Administración                                                       */
-/* ------------------------------------------------------------------ */
 
 export async function listarUsuarios() {
   return (await db.todos(`SELECT u.id, u.usuario, u.nombre, u.cargo, u.correo, u.rol, u.activo, u.debe_cambiar_password, u.mfa_activo,
@@ -373,9 +367,7 @@ export async function contarAdministradoresActivos(): Promise<number> {
   return ((await db.uno(`SELECT COUNT(*) AS n FROM usuario WHERE rol = 'ADMINISTRADOR' AND activo = 1`)) as { n: number }).n;
 }
 
-/* ------------------------------------------------------------------ */
 /* Solicitudes de clave temporal («¿Olvidaste tu contraseña?»)          */
-/* ------------------------------------------------------------------ */
 
 /*
  * Registra la solicitud solo si la cuenta existe y está activa, y como
@@ -415,9 +407,7 @@ export async function correosDeAdministradores(): Promise<string[]> {
   ).map((r) => r.correo);
 }
 
-/* ------------------------------------------------------------------ */
 /* Segundo factor (TOTP)                                                */
-/* ------------------------------------------------------------------ */
 
 /*
  * Paso 1 del enrolamiento: genera un secreto nuevo y lo guarda cifrado,

@@ -1,4 +1,3 @@
--- =====================================================================
 -- MineBlast Control · Capa operacional (espejo de la base de faena), modelo v2
 -- Ejecutar en el SQL Editor de Databricks (Run all). NO borra datos:
 -- solo crea las tablas que falten. Se puede repetir.
@@ -12,7 +11,6 @@
 -- columnas solo (requiere Databricks SQL / DBR 15.2 o superior). Si su
 -- SQL Warehouse no lo admite, ejecute una vez el bloque OPCIONAL del final
 -- y configure MINEBLAST_DATABRICKS_SCHEMA_EVOLUTION=0 en la aplicación.
--- =====================================================================
 USE CATALOG mineblast;
 CREATE SCHEMA IF NOT EXISTS operacional COMMENT 'Espejo de la base operacional de faena (MineBlast Control)';
 USE SCHEMA operacional;
@@ -52,10 +50,8 @@ SELECT table_name, COUNT(*) AS columnas
  WHERE table_schema = 'operacional'
  GROUP BY table_name ORDER BY table_name;
 
--- ---------------------------------------------------------------------
 -- OPCIONAL (solo si las tablas vienen de la v11 y su warehouse no admite
 -- MERGE WITH SCHEMA EVOLUTION). Ejecutar UNA vez; si una columna ya existe,
 -- Databricks lo informa y basta con omitir esa línea.
 -- ALTER TABLE vale_detalle ADD COLUMNS (nro_linea INT, cantidad_despachada DOUBLE, cantidad_devuelta DOUBLE);
 -- ALTER TABLE movimientos_inventario ADD COLUMNS (vale_uuid STRING, nro_linea INT, conciliacion_uuid STRING);
--- ---------------------------------------------------------------------

@@ -70,9 +70,7 @@ export async function GET(request: NextRequest) {
       origenResultado,
     ] = await Promise.all([
       /*
-       * =====================================================
        * 1. KPI OPERACIONALES
-       * =====================================================
        */
 
       queryDatabricks(`
@@ -140,9 +138,7 @@ export async function GET(request: NextRequest) {
       `),
 
       /*
-       * =====================================================
        * 2. CONSUMO EQUIVALENTE
-       * =====================================================
        */
 
       queryDatabricks(`
@@ -164,9 +160,7 @@ export async function GET(request: NextRequest) {
       `),
 
       /*
-       * =====================================================
        * 3. CONSUMO POR EXPLOSIVO
-       * =====================================================
        */
 
       queryDatabricks(`
@@ -190,9 +184,7 @@ export async function GET(request: NextRequest) {
       `),
 
       /*
-       * =====================================================
        * 4. KPI DE CONCILIACION
-       * =====================================================
        */
 
       queryDatabricks(`
@@ -265,9 +257,7 @@ export async function GET(request: NextRequest) {
       `),
 
       /*
-       * =====================================================
        * 5. DETALLE DE CONCILIACIONES
-       * =====================================================
        */
 
       queryDatabricks(`

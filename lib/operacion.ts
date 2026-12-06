@@ -149,9 +149,7 @@ export async function auditar(usuario: string, accion: string, entidad: string, 
   );
 }
 
-/* ------------------------------------------------------------------ */
 /* Consultas desnormalizadas (mismos campos que entregaba la v11)       */
-/* ------------------------------------------------------------------ */
 
 export const SQL_VALES = `
   SELECT v.id, v.registro_uuid, v.numero_vale, v.fecha_vale, v.fecha_disparo, t.codigo AS turno,

@@ -439,9 +439,7 @@ const DISPARADORES_PG = `
   LANGUAGE sql IMMUTABLE AS $$ SELECT round($1::numeric, $2)::double precision $$;
 `;
 
-/* ------------------------------------------------------------------ */
 /* Catálogos: se siembran en cada inicio (solo lo que falta)            */
-/* ------------------------------------------------------------------ */
 
 const q = (t: string) => `'${t.replace(/'/g, "''")}'`;
 const codigoDe = (nombre: string) => nombre.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -473,9 +471,7 @@ function siembra(): string {
   return s.join("\n");
 }
 
-/* ------------------------------------------------------------------ */
 /* Migración automática de una base v11 al modelo v2                    */
-/* ------------------------------------------------------------------ */
 
 const TABLAS_V11 = ["vales", "vale_detalle", "movimientos_inventario", "inventario", "conciliaciones", "sincronizacion", "usuarios", "sesiones", "solicitudes_acceso"];
 

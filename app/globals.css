@@ -207,9 +207,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ============================= */
   /* SCROLLBAR */
-  /* ============================= */
 
   ::-webkit-scrollbar {
     width: 10px;
@@ -230,9 +228,7 @@
     background: var(--faint);
   }
 
-  /* ============================= */
   /* PÁGINA */
-  /* ============================= */
 
   .page {
     width: 100%;
@@ -275,9 +271,7 @@
     color: var(--ink);
   }
 
-  /* ============================= */
   /* PANELES */
-  /* ============================= */
 
   .panel {
     background: var(--surface);
@@ -355,9 +349,7 @@
     color: var(--muted);
   }
 
-  /* ============================= */
   /* BOTONES */
-  /* ============================= */
 
   .btn {
     display: inline-flex;
@@ -432,9 +424,7 @@
     padding: 0 20px;
   }
 
-  /* ============================= */
   /* FORMULARIOS */
-  /* ============================= */
 
   .field-label {
     display: block;
@@ -520,9 +510,7 @@
     color-scheme: dark;
   }
 
-  /* ============================= */
   /* TABLAS */
-  /* ============================= */
 
   .table {
     width: 100%;
@@ -579,9 +567,7 @@
     color: var(--muted) !important;
   }
 
-  /* ============================= */
   /* ESTADOS */
-  /* ============================= */
 
   .badge {
     display: inline-flex;
@@ -656,9 +642,7 @@
     color: var(--info);
   }
 
-  /* ============================= */
   /* ACCESO */
-  /* ============================= */
 
   /* Pantalla de acceso: paisaje de faena al atardecer. */
   /* Fotografía de faena en el panel izquierdo del acceso */
@@ -744,9 +728,7 @@
     border-color: var(--line-strong);
   }
 
-  /* ============================= */
   /* BARRA SUPERIOR */
-  /* ============================= */
 
   .topbar {
     position: sticky;
@@ -778,9 +760,7 @@
     white-space: nowrap;
   }
 
-  /* ============================= */
   /* RESPONSIVE */
-  /* ============================= */
 
   @media (max-width: 768px) {
     .page {

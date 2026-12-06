@@ -1,9 +1,7 @@
--- =====================================================================
 -- MineBlast Control · V05 Consultas que responden las preguntas analíticas
 -- Cada bloque corresponde a una pregunta PA de la sección 7.3.6 del informe.
 -- Parámetros de ejemplo: año 2026, mes 10. Todas filtran explícitamente la
 -- naturaleza del dato para no mezclar escenarios sintéticos y operacionales.
--- =====================================================================
 
 -- PA01 ¿Cuánto explosivo se consumió por mes y producto, en su unidad?
 SELECT df.anio, df.numero_mes, de.explosivo, fc.tipo_dato, SUM(fc.cantidad) AS cantidad

@@ -42,9 +42,7 @@ export function minutosInactividad(rol: string): number {
 /* Duración de una sesión: un turno de 8 horas. */
 export const DURACION_SESION_SEG = 60 * 60 * 8;
 
-/* ------------------------------------------------------------------ */
 /* Secreto de firma                                                     */
-/* ------------------------------------------------------------------ */
 
 let secretoCache: Buffer | null = null;
 
@@ -93,9 +91,7 @@ export function secretoSesion(): Buffer {
   return secretoCache;
 }
 
-/* ------------------------------------------------------------------ */
 /* Contraseñas                                                          */
-/* ------------------------------------------------------------------ */
 
 /*
  * Parámetros de scrypt según OWASP Password Storage Cheat Sheet: N = 2^15,
@@ -189,11 +185,9 @@ export function validarPoliticaPassword(password: string, usuario: string): stri
   return null;
 }
 
-/* ------------------------------------------------------------------ */
 /* Segundo factor: contraseña de un solo uso basada en tiempo (TOTP)    */
 /* RFC 6238 / RFC 4226, SHA-1, 6 dígitos, paso de 30 s. Compatible con  */
 /* Google Authenticator, Microsoft Authenticator y similares.           */
-/* ------------------------------------------------------------------ */
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
@@ -283,11 +277,9 @@ export function mfaObligatorio(rol: string): boolean {
   return activo && rolesConMfa().includes(rol);
 }
 
-/* ------------------------------------------------------------------ */
 /* Cifrado de datos sensibles en la base (secretos TOTP)                */
 /* AES-256-GCM. La clave se deriva (HKDF-SHA256) de MINEBLAST_CLAVE_DATOS */
 /* o, si no existe, del secreto de sesión.                              */
-/* ------------------------------------------------------------------ */
 
 function claveDatos(): Buffer {
   const base = process.env.MINEBLAST_CLAVE_DATOS ? Buffer.from(process.env.MINEBLAST_CLAVE_DATOS, "utf8") : secretoSesion();
@@ -309,9 +301,7 @@ export function descifrar(valor: string): string {
   return Buffer.concat([d.update(Buffer.from(datos, "base64")), d.final()]).toString("utf8");
 }
 
-/* ------------------------------------------------------------------ */
 /* Token de sesión                                                      */
-/* ------------------------------------------------------------------ */
 
 export type CargaSesion = {
   sid: string; // identificador de la sesión en la tabla sesiones

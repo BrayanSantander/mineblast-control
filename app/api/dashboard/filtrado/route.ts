@@ -6,7 +6,6 @@ import { resumirOrigen } from "@/lib/origen-datos";
 /** Fila devuelta por Databricks: columnas con nombre y valor sin tipo fijo. */
 type FilaDW = Record<string, unknown>;
 
-
 export async function GET(request: NextRequest) {
   const { respuesta: denegado } = await requerirPermiso(request, "VER_DASHBOARD");
   if (denegado) return denegado;

@@ -231,9 +231,7 @@ export async function queryDatabricks(sql: string, parametros?: ParametrosDatabr
   }
 }
 
-/* ------------------------------------------------------------------ */
 /* Diagnóstico para las pantallas analíticas                            */
-/* ------------------------------------------------------------------ */
 
 type Estado = { disponible: boolean; motivo?: string; mensaje?: string; ayuda?: string; verificado: string };
 

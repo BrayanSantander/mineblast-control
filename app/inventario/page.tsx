@@ -47,7 +47,6 @@ type Movimiento = {
   creado_en: string;
 };
 
-
 const hoy = fechaLocalISO();
 
 /*

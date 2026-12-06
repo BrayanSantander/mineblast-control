@@ -392,9 +392,7 @@ test("PA24 cola de envío: cada vale, movimiento y conciliación quedó encolado
   assert.equal(Number(r?.sin_cola), 0);
 });
 
-/* ------------------------------------------------------------------ */
 /* Cuentas, separación de funciones y concurrencia (PA25–PA29)          */
-/* ------------------------------------------------------------------ */
 
 const supervisor2 = new Cliente(`sup2${SUFIJO.toLowerCase()}`);
 const CLAVE_NUEVA = "Tronadura-Segura-2026-Atacama";
@@ -487,9 +485,7 @@ test("PA30 desactivar una cuenta cierra sus sesiones (401 inmediato)", async () 
   assert.equal((await supervisor2.llamar(M(conciliacion), "GET", "/api/conciliacion")).status, 401);
 });
 
-/* ------------------------------------------------------------------ */
 /* Ciclo de vida del vale (PA31–PA32)                                   */
-/* ------------------------------------------------------------------ */
 
 test("PA31 anular: solo un vale pendiente, con motivo, por quien lo pidió o un supervisor; no se despacha después", async () => {
   const v = await jefe.llamar(M(vales), "POST", "/api/vales", {
@@ -541,9 +537,7 @@ test("PA33 trazabilidad: el responsable es siempre la persona de la sesión; otr
   assert.ok(desp.every((x: Json) => x.explosivo && x.lote && x.fecha && x.labor === "O'HIGGINS 2" && x.nivel === "N-120" && x.numero_vale === estado.numeroVale));
 });
 
-/* ------------------------------------------------------------------ */
 /* Origen del dato en panel y reporte (PA34–PA35)                       */
-/* ------------------------------------------------------------------ */
 
 test("PA34 panel y reporte informan el origen del dato desde el DW (no un texto fijo)", async () => {
   // No se vacía el registro: lo sincronizado en PA20 sirve después a scripts/pruebas-dw-v2.
@@ -579,9 +573,7 @@ test("PA35 clasificación del origen: operacional, sintético, mixto y sin datos
   assert.equal(resumirOrigen(null).clasificacion, "SIN_DATOS");
 });
 
-/* ------------------------------------------------------------------ */
 /* PA36 · Clave pública del prototipo                                  */
-/* ------------------------------------------------------------------ */
 
 test("PA36 una cuenta con la clave pública del prototipo solo puede usarse para fijar una nueva", async () => {
   // Simula una base creada con la versión anterior, cuya clave figuraba en la documentación.

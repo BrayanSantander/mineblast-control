@@ -1,4 +1,3 @@
--- =====================================================================
 -- MineBlast Control · Ingesta incremental de archivos (bronce → staging)
 -- Requisito: haber ejecutado 01_crear_dw_v2.sql.
 -- 1) Ejecute las secciones A y B una vez.
@@ -8,7 +7,6 @@
 --    En Databricks: Catalog > mineblast > landing > <volumen> > Upload to this volume.
 -- 3) Ejecute la sección C cada vez que lleguen archivos nuevos (o déjela en el job diario).
 --    COPY INTO recuerda los archivos ya cargados: repetirlo no duplica filas.
--- =====================================================================
 
 USE CATALOG mineblast;
 

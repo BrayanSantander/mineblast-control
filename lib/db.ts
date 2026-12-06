@@ -52,9 +52,7 @@ interface Motor {
   cerrar(): Promise<void>;
 }
 
-/* ------------------------------------------------------------------ */
 /* Motor SQLite (better-sqlite3)                                        */
-/* ------------------------------------------------------------------ */
 
 function motorSqlite(): Motor {
   // turbopackIgnore: la ruta se resuelve en tiempo de ejecución; sin el comentario, Turbopack incluye todo el proyecto en la salida standalone (D17).
@@ -136,9 +134,7 @@ function motorSqlite(): Motor {
   };
 }
 
-/* ------------------------------------------------------------------ */
 /* Motor PostgreSQL (pg)                                                */
-/* ------------------------------------------------------------------ */
 
 function motorPostgres(url: string): Motor {
   // COUNT/SUM de enteros (int8) y NUMERIC llegan como texto: se pasan a número.
@@ -207,9 +203,7 @@ function motorPostgres(url: string): Motor {
   };
 }
 
-/* ------------------------------------------------------------------ */
 /* API pública                                                          */
-/* ------------------------------------------------------------------ */
 
 const contexto = new AsyncLocalStorage<Conexion>();
 

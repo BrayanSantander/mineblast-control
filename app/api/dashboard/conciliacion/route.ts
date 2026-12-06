@@ -45,9 +45,7 @@ export async function GET(request: NextRequest) {
         : null;
 
     /*
-     * =====================================================
      * FILTROS
-     * =====================================================
      */
 
     const filtros: string[] = [];
@@ -72,9 +70,7 @@ export async function GET(request: NextRequest) {
         : "";
 
     /*
-     * =====================================================
      * 1. RESUMEN KPI DE CONCILIACIÓN
-     * =====================================================
      */
 
     const resumenResultado =
@@ -205,9 +201,7 @@ export async function GET(request: NextRequest) {
     };
 
     /*
-     * =====================================================
      * 2. EVOLUCIÓN MENSUAL
-     * =====================================================
      */
 
     const filtrosMensuales:
@@ -323,9 +317,7 @@ export async function GET(request: NextRequest) {
         : [];
 
     /*
-     * =====================================================
      * 3. ÚLTIMAS CONCILIACIONES
-     * =====================================================
      */
 
     const ultimasResultado =
@@ -416,9 +408,7 @@ export async function GET(request: NextRequest) {
         : [];
 
     /*
-     * =====================================================
      * 4. RESPUESTA FINAL
-     * =====================================================
      */
 
     return NextResponse.json({

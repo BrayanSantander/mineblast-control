@@ -1,4 +1,3 @@
--- =====================================================================
 -- MineBlast Control · V04 Cálculo independiente de indicadores (referencia SQL)
 --
 -- Parámetros del ensayo: fijar el MISMO año y mes que se usarán en la API,
@@ -6,7 +5,6 @@
 -- Este cálculo se hace desde los HECHOS, sin usar las vistas analytics, para
 -- contrastar las vistas y las rutas API con una fuente independiente.
 -- Tolerancia de aceptación: |diferencia| <= 0,01 en la unidad publicada.
--- =====================================================================
 
 -- V04.1 Indicadores físicos del mes (agregación por hecho, sin unir hechos entre sí)
 WITH

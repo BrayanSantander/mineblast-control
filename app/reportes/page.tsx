@@ -42,7 +42,6 @@ import jsPDF from "jspdf";
 import { textoOrigen, type OrigenDatos } from "@/lib/origen-datos";
 import { useAlMontar } from "@/lib/al-montar";
 
-
 type ReporteMetadata = {
   titulo: string;
   sistema: string;
@@ -54,7 +53,6 @@ type ReporteMetadata = {
   tipo_datos: string;
   origen_datos?: OrigenDatos;
 };
-
 
 type ReporteKpi = {
   metros_avance: number;
@@ -71,7 +69,6 @@ type ReporteKpi = {
   consumo_equivalente_por_tonelada: number;
 };
 
-
 type ReporteConciliacion = {
   conciliaciones_realizadas: number;
   conciliaciones_correctas: number;
@@ -82,12 +79,10 @@ type ReporteConciliacion = {
   porcentaje_conciliacion_correcta: number;
 };
 
-
 type ConsumoExplosivo = {
   explosivo: string;
   cantidad_total: number;
 };
-
 
 type DetalleConciliacion = {
   fecha: string | null;
@@ -104,7 +99,6 @@ type DetalleConciliacion = {
   responsable: string;
 };
 
-
 type ReporteMensual = {
   metadata: ReporteMetadata;
 
@@ -118,7 +112,6 @@ type ReporteMensual = {
 
   observaciones: string[];
 };
-
 
 const meses = [
   { valor: "1", nombre: "Enero" },
@@ -135,7 +128,6 @@ const meses = [
   { valor: "12", nombre: "Diciembre" },
 ];
 
-
 function numero(
   valor: number,
   decimales = 0
@@ -149,7 +141,6 @@ function numero(
   ).format(Number(valor ?? 0));
 }
 
-
 function dinero(valor: number) {
   return new Intl.NumberFormat(
     "es-CL",
@@ -160,7 +151,6 @@ function dinero(valor: number) {
     }
   ).format(Number(valor ?? 0));
 }
-
 
 function nombreMes(
   mes: number | null
@@ -180,7 +170,6 @@ function nombreMes(
     String(mes)
   );
 }
-
 
 function formatearFecha(
   fecha: string | null
@@ -209,7 +198,6 @@ function formatearFecha(
   }
 }
 
-
 export default function ReportesPage() {
   const [anio, setAnio] =
     useState("2026");
@@ -234,16 +222,13 @@ export default function ReportesPage() {
   const [error, setError] =
     useState("");
 
-
   const pdfRef =
     useRef<HTMLDivElement | null>(
       null
     );
 
-
   const [estadoDW, setEstadoDW] =
     useState<EstadoDW | null>(null);
-
 
   async function verificarDW(forzar = false) {
     try {
@@ -268,9 +253,7 @@ export default function ReportesPage() {
     }
   }
 
-
   useAlMontar(() => verificarDW());
-
 
   async function cargarReporte() {
     try {
@@ -286,7 +269,6 @@ export default function ReportesPage() {
         params.set("mes", mes);
       }
 
-
       const response =
         await fetch(
           `/api/reportes/mensual?${params.toString()}`,
@@ -295,10 +277,8 @@ export default function ReportesPage() {
           }
         );
 
-
       const json =
         await response.json();
-
 
       if (!response.ok) {
         throw new Error(
@@ -307,7 +287,6 @@ export default function ReportesPage() {
             "No fue posible generar el reporte."
         );
       }
-
 
       setReporte(json);
 
@@ -325,7 +304,6 @@ export default function ReportesPage() {
     }
   }
 
-
   async function exportarPDF() {
     if (
       !pdfRef.current ||
@@ -334,10 +312,8 @@ export default function ReportesPage() {
       return;
     }
 
-
     try {
       setExportando(true);
-
 
       const canvas =
         await html2canvas(
@@ -350,13 +326,11 @@ export default function ReportesPage() {
           }
         );
 
-
       const imagen =
         canvas.toDataURL(
           "image/png",
           1
         );
-
 
       const pdf =
         new jsPDF({
@@ -365,21 +339,17 @@ export default function ReportesPage() {
           format: "a4",
         });
 
-
       const anchoPagina =
         pdf.internal.pageSize.getWidth();
 
       const altoPagina =
         pdf.internal.pageSize.getHeight();
 
-
       const margen = 8;
-
 
       const anchoDisponible =
         anchoPagina -
         margen * 2;
-
 
       const altoImagen =
         (
@@ -388,14 +358,11 @@ export default function ReportesPage() {
         ) /
         canvas.width;
 
-
       let altoRestante =
         altoImagen;
 
-
       let posicionY =
         margen;
-
 
       pdf.addImage(
         imagen,
@@ -406,17 +373,14 @@ export default function ReportesPage() {
         altoImagen
       );
 
-
       altoRestante -=
         altoPagina -
         margen * 2;
-
 
       while (
         altoRestante > 0
       ) {
         pdf.addPage();
-
 
         posicionY =
           margen -
@@ -424,7 +388,6 @@ export default function ReportesPage() {
             altoImagen -
             altoRestante
           );
-
 
         pdf.addImage(
           imagen,
@@ -435,12 +398,10 @@ export default function ReportesPage() {
           altoImagen
         );
 
-
         altoRestante -=
           altoPagina -
           margen * 2;
       }
-
 
       /*
        * Encabezado y pie en cada página. Las franjas de margen se cubren de
@@ -465,7 +426,6 @@ export default function ReportesPage() {
         pdf.text(`Página ${i} de ${totalPaginas}`, anchoPagina - margen, altoPagina - 3, { align: "right" });
       }
 
-
       const nombreArchivo =
         `MineBlast_Reporte_${nombreMes(
           reporte.metadata.mes
@@ -474,7 +434,6 @@ export default function ReportesPage() {
             " ",
             "_"
           );
-
 
       pdf.save(
         nombreArchivo
@@ -494,7 +453,6 @@ export default function ReportesPage() {
     }
   }
 
-
   const consumoGrafico =
     useMemo(() => {
       return (
@@ -506,7 +464,6 @@ export default function ReportesPage() {
         8
       );
     }, [reporte]);
-
 
   return (
     <main className="page">
@@ -524,7 +481,6 @@ export default function ReportesPage() {
             </p>
 
           </div>
-
 
           <div className="flex flex-wrap items-end gap-3">
 
@@ -568,7 +524,6 @@ export default function ReportesPage() {
 
             </label>
 
-
             <label className="block">
 
               <span className="field-label">
@@ -610,7 +565,6 @@ export default function ReportesPage() {
 
             </label>
 
-
             <button
               type="button"
               onClick={
@@ -634,7 +588,6 @@ export default function ReportesPage() {
               Generar reporte
 
             </button>
-
 
             <button
               type="button"
@@ -663,7 +616,6 @@ export default function ReportesPage() {
 
         </header>
 
-
         {estadoDW && !estadoDW.disponible ? (
 
           <AvisoDW
@@ -680,7 +632,6 @@ export default function ReportesPage() {
           </div>
 
         )}
-
 
         {cargando ? (
 
@@ -736,7 +687,6 @@ export default function ReportesPage() {
 
                   </div>
 
-
                   <div className="rounded-lg border border-line bg-sunken px-4 py-2.5 text-sm">
 
                     <div className="flex items-center gap-2 text-ink-2">
@@ -765,7 +715,6 @@ export default function ReportesPage() {
 
                     </div>
 
-
                     <p className="mt-1 text-xs text-muted">
                       Generado por MineBlast Control
                     </p>
@@ -775,7 +724,6 @@ export default function ReportesPage() {
                 </div>
 
               </div>
-
 
               <div>
                 <div className="metric-grid grid-cols-2 rounded-none border-0 lg:grid-cols-5">
@@ -790,7 +738,6 @@ export default function ReportesPage() {
                     )} m`}
                   />
 
-
                   <KpiReporte
                     titulo="Toneladas"
                     valor={`${numero(
@@ -801,7 +748,6 @@ export default function ReportesPage() {
                     )} t`}
                   />
 
-
                   <KpiReporte
                     titulo="Disparos"
                     valor={numero(
@@ -811,7 +757,6 @@ export default function ReportesPage() {
                     )}
                   />
 
-
                   <KpiReporte
                     titulo="Costo explosivos"
                     valor={dinero(
@@ -820,7 +765,6 @@ export default function ReportesPage() {
                         .costo_total_explosivos
                     )}
                   />
-
 
                   <KpiReporte
                     titulo="Consumo total"
@@ -834,7 +778,6 @@ export default function ReportesPage() {
 
                 </div>
 
-
                 <div className="metric-grid grid-cols-2 rounded-none border-0 border-t lg:grid-cols-5">
 
                   <KpiReporte
@@ -846,7 +789,6 @@ export default function ReportesPage() {
                     )}
                   />
 
-
                   <KpiReporte
                     titulo="Costo / tonelada"
                     valor={dinero(
@@ -855,7 +797,6 @@ export default function ReportesPage() {
                         .costo_por_tonelada
                     )}
                   />
-
 
                   <KpiReporte
                     titulo="Consumo equivalente"
@@ -867,7 +808,6 @@ export default function ReportesPage() {
                     )}
                   />
 
-
                   <KpiReporte
                     titulo="Eq. / metro"
                     valor={numero(
@@ -877,7 +817,6 @@ export default function ReportesPage() {
                       3
                     )}
                   />
-
 
                   <KpiReporte
                     titulo="Eq. / tonelada"
@@ -894,7 +833,6 @@ export default function ReportesPage() {
               </div>
 
             </section>
-
 
             <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
 
@@ -937,14 +875,12 @@ export default function ReportesPage() {
                           }
                         />
 
-
                         <XAxis
                           type="number"
                           axisLine={false}
                           tickLine={false}
                           tick={ejeTick}
                         />
-
 
                         <YAxis
                           type="category"
@@ -954,7 +890,6 @@ export default function ReportesPage() {
                           tickLine={false}
                           tick={categoriaTick}
                         />
-
 
                         <Tooltip
                           formatter={(
@@ -973,7 +908,6 @@ export default function ReportesPage() {
                           itemStyle={tooltipItem}
                           cursor={tooltipCursor}
                         />
-
 
                         <Bar
                           dataKey="cantidad_total"
@@ -997,7 +931,6 @@ export default function ReportesPage() {
 
               </Panel>
 
-
               <Panel
                 titulo="Control de conciliación"
                 subtitulo="Resumen de diferencias entre inventario físico y sistema."
@@ -1013,7 +946,6 @@ export default function ReportesPage() {
                     )}
                   />
 
-
                   <MiniKpi
                     titulo="Correctas"
                     valor={numero(
@@ -1023,7 +955,6 @@ export default function ReportesPage() {
                     )}
                   />
 
-
                   <MiniKpi
                     titulo="Con diferencia"
                     valor={numero(
@@ -1032,7 +963,6 @@ export default function ReportesPage() {
                         .conciliaciones_con_diferencia
                     )}
                   />
-
 
                   <MiniKpi
                     titulo="% correcto"
@@ -1044,7 +974,6 @@ export default function ReportesPage() {
                     )}%`}
                   />
 
-
                   <MiniKpi
                     titulo="Faltantes"
                     valor={numero(
@@ -1053,7 +982,6 @@ export default function ReportesPage() {
                         .faltantes
                     )}
                   />
-
 
                   <MiniKpi
                     titulo="Sobrantes"
@@ -1065,7 +993,6 @@ export default function ReportesPage() {
                   />
 
                 </div>
-
 
                 <div className="notice notice-warn mt-4 items-center">
                   <AlertTriangle
@@ -1091,7 +1018,6 @@ export default function ReportesPage() {
 
             </div>
 
-
             <section className="panel mt-6 overflow-hidden">
 
               <div className="panel-head">
@@ -1102,7 +1028,6 @@ export default function ReportesPage() {
                     className="text-muted"
                   />
 
-
                   <h3 className="panel-title">
                     Detalle de consumo por explosivo
                   </h3>
@@ -1110,7 +1035,6 @@ export default function ReportesPage() {
                 </div>
 
               </div>
-
 
               <div className="overflow-x-auto">
 
@@ -1124,7 +1048,6 @@ export default function ReportesPage() {
                         Explosivo
                       </th>
 
-
                       <th className="num">
                         Cantidad total
                       </th>
@@ -1132,7 +1055,6 @@ export default function ReportesPage() {
                     </tr>
 
                   </thead>
-
 
                   <tbody>
 
@@ -1173,7 +1095,6 @@ export default function ReportesPage() {
                                 }
                               </td>
 
-
                               <td className="num">
 
                                 {numero(
@@ -1198,7 +1119,6 @@ export default function ReportesPage() {
 
             </section>
 
-
             <section className="panel mt-6 overflow-hidden">
 
               <div className="panel-head">
@@ -1209,7 +1129,6 @@ export default function ReportesPage() {
                     className="text-muted"
                   />
 
-
                   <h3 className="panel-title">
                     Detalle de conciliaciones
                   </h3>
@@ -1217,7 +1136,6 @@ export default function ReportesPage() {
                 </div>
 
               </div>
-
 
               <div className="overflow-x-auto">
 
@@ -1267,7 +1185,6 @@ export default function ReportesPage() {
 
                   </thead>
 
-
                   <tbody>
 
                     {reporte
@@ -1309,7 +1226,6 @@ export default function ReportesPage() {
 
                               </td>
 
-
                               <td className="min-w-[9rem] whitespace-normal font-medium text-ink">
 
                                 {
@@ -1318,7 +1234,6 @@ export default function ReportesPage() {
 
                               </td>
 
-
                               <td className="code">
 
                                 {
@@ -1326,7 +1241,6 @@ export default function ReportesPage() {
                                 }
 
                               </td>
-
 
                               <td className="num whitespace-nowrap">
 
@@ -1343,7 +1257,6 @@ export default function ReportesPage() {
 
                               </td>
 
-
                               <td className="num whitespace-nowrap">
 
                                 {numero(
@@ -1358,7 +1271,6 @@ export default function ReportesPage() {
                                 }
 
                               </td>
-
 
                               <td
                                 className={`num whitespace-nowrap font-semibold ${
@@ -1385,7 +1297,6 @@ export default function ReportesPage() {
 
                               </td>
 
-
                               <td>
 
                                 <Badge
@@ -1396,7 +1307,6 @@ export default function ReportesPage() {
 
                               </td>
 
-
                               <td>
                                 <BadgeEstado
                                   estado={
@@ -1404,7 +1314,6 @@ export default function ReportesPage() {
                                   }
                                 />
                               </td>
-
 
                               <td>
 
@@ -1429,13 +1338,11 @@ export default function ReportesPage() {
 
             </section>
 
-
             <section className="panel mt-6 px-5 py-4">
 
               <h3 className="panel-title">
                 Observaciones del reporte
               </h3>
-
 
               <div className="mt-4 space-y-3">
 
@@ -1466,7 +1373,6 @@ export default function ReportesPage() {
               </div>
 
             </section>
-
 
             <div
               className="fixed left-[-20000px] top-0"
@@ -1503,7 +1409,6 @@ export default function ReportesPage() {
                     style={{ height: "52px", width: "auto", display: "block" }}
                   />
 
-
                   <h1
                     style={{
                     fontWeight: 600,
@@ -1517,7 +1422,6 @@ export default function ReportesPage() {
                   >
                     Reporte Mensual de Gestión de Explosivos
                   </h1>
-
 
                   <div
                     style={{
@@ -1589,7 +1493,6 @@ export default function ReportesPage() {
                   </div>
                 </div>
 
-
                 <h2
                   style={{
                     fontWeight: 600,
@@ -1601,7 +1504,6 @@ export default function ReportesPage() {
                 >
                   1. Resumen ejecutivo
                 </h2>
-
 
                 <div
                   style={{
@@ -1626,7 +1528,6 @@ export default function ReportesPage() {
                     )} m`}
                   />
 
-
                   <KpiPDF
                     titulo="Toneladas"
                     valor={`${numero(
@@ -1637,7 +1538,6 @@ export default function ReportesPage() {
                     )} t`}
                   />
 
-
                   <KpiPDF
                     titulo="Disparos"
                     valor={numero(
@@ -1646,7 +1546,6 @@ export default function ReportesPage() {
                         .disparos
                     )}
                   />
-
 
                   <KpiPDF
                     titulo="Costo explosivos"
@@ -1657,7 +1556,6 @@ export default function ReportesPage() {
                     )}
                   />
 
-
                   <KpiPDF
                     titulo="Costo / metro"
                     valor={dinero(
@@ -1666,7 +1564,6 @@ export default function ReportesPage() {
                         .costo_por_metro
                     )}
                   />
-
 
                   <KpiPDF
                     titulo="Costo / tonelada"
@@ -1679,7 +1576,6 @@ export default function ReportesPage() {
 
                 </div>
 
-
                 <h2
                   style={{
                     fontWeight: 600,
@@ -1691,7 +1587,6 @@ export default function ReportesPage() {
                 >
                   2. Indicadores de consumo equivalente
                 </h2>
-
 
                 <table
                   style={
@@ -1715,7 +1610,6 @@ export default function ReportesPage() {
 
                   </thead>
 
-
                   <tbody>
 
                     <TrPDF
@@ -1728,7 +1622,6 @@ export default function ReportesPage() {
                       )}
                     />
 
-
                     <TrPDF
                       nombre="Consumo equivalente por metro"
                       valor={numero(
@@ -1738,7 +1631,6 @@ export default function ReportesPage() {
                         3
                       )}
                     />
-
 
                     <TrPDF
                       nombre="Consumo equivalente por tonelada"
@@ -1754,7 +1646,6 @@ export default function ReportesPage() {
 
                 </table>
 
-
                 <h2
                   style={{
                     fontWeight: 600,
@@ -1769,7 +1660,6 @@ export default function ReportesPage() {
                   3. Distribución de consumo por explosivo
                 </h2>
 
-
                 <p
                   style={{
                     fontSize:
@@ -1783,7 +1673,6 @@ export default function ReportesPage() {
                   Principales explosivos utilizados durante el período seleccionado.
                 </p>
 
-
                 <GraficoConsumoPDF
                   datos={
                     reporte
@@ -1794,7 +1683,6 @@ export default function ReportesPage() {
                       )
                   }
                 />
-
 
                 <h2
                   style={{
@@ -1809,7 +1697,6 @@ export default function ReportesPage() {
                 >
                   4. Detalle de consumo por explosivo
                 </h2>
-
 
                 <table
                   style={
@@ -1832,7 +1719,6 @@ export default function ReportesPage() {
                     </tr>
 
                   </thead>
-
 
                   <tbody>
 
@@ -1858,7 +1744,6 @@ export default function ReportesPage() {
 
                             </TdPDF>
 
-
                             <TdPDF>
 
                               {numero(
@@ -1877,7 +1762,6 @@ export default function ReportesPage() {
 
                 </table>
 
-
                 <h2
                   style={{
                     fontWeight: 600,
@@ -1891,7 +1775,6 @@ export default function ReportesPage() {
                 >
                   5. Conciliación de inventario
                 </h2>
-
 
                 <div
                   style={{
@@ -1915,7 +1798,6 @@ export default function ReportesPage() {
                     )}
                   />
 
-
                   <KpiPDF
                     titulo="Correctas"
                     valor={numero(
@@ -1924,7 +1806,6 @@ export default function ReportesPage() {
                         .conciliaciones_correctas
                     )}
                   />
-
 
                   <KpiPDF
                     titulo="Con diferencias"
@@ -1935,7 +1816,6 @@ export default function ReportesPage() {
                     )}
                   />
 
-
                   <KpiPDF
                     titulo="Faltantes"
                     valor={numero(
@@ -1945,7 +1825,6 @@ export default function ReportesPage() {
                     )}
                   />
 
-
                   <KpiPDF
                     titulo="Sobrantes"
                     valor={numero(
@@ -1954,7 +1833,6 @@ export default function ReportesPage() {
                         .sobrantes
                     )}
                   />
-
 
                   <KpiPDF
                     titulo="% conciliación correcta"
@@ -1967,7 +1845,6 @@ export default function ReportesPage() {
                   />
 
                 </div>
-
 
                 <table
                   style={
@@ -2011,7 +1888,6 @@ export default function ReportesPage() {
 
                   </thead>
 
-
                   <tbody>
 
                     {reporte
@@ -2036,7 +1912,6 @@ export default function ReportesPage() {
 
                             </TdPDF>
 
-
                             <TdPDF>
 
                               {
@@ -2045,7 +1920,6 @@ export default function ReportesPage() {
 
                             </TdPDF>
 
-
                             <TdPDF>
 
                               {
@@ -2053,7 +1927,6 @@ export default function ReportesPage() {
                               }
 
                             </TdPDF>
-
 
                             <TdPDF>
 
@@ -2070,7 +1943,6 @@ export default function ReportesPage() {
 
                             </TdPDF>
 
-
                             <TdPDF>
 
                               {numero(
@@ -2086,7 +1958,6 @@ export default function ReportesPage() {
 
                             </TdPDF>
 
-
                             <TdPDF>
 
                               {numero(
@@ -2101,7 +1972,6 @@ export default function ReportesPage() {
                               }
 
                             </TdPDF>
-
 
                             <TdPDF>
 
@@ -2120,7 +1990,6 @@ export default function ReportesPage() {
 
                 </table>
 
-
                 <h2
                   style={{
                     fontWeight: 600,
@@ -2134,7 +2003,6 @@ export default function ReportesPage() {
                 >
                   6. Observaciones
                 </h2>
-
 
                 <ul
                   style={{
@@ -2178,7 +2046,6 @@ export default function ReportesPage() {
 
                 </ul>
 
-
                 <div
                   style={{
                     marginTop:
@@ -2218,7 +2085,6 @@ export default function ReportesPage() {
   );
 }
 
-
 function KpiReporte({
   titulo,
   valor,
@@ -2240,7 +2106,6 @@ function KpiReporte({
   );
 }
 
-
 function MiniKpi({
   titulo,
   valor,
@@ -2261,7 +2126,6 @@ function MiniKpi({
 
   );
 }
-
 
 function Panel({
   titulo,
@@ -2294,7 +2158,6 @@ function Panel({
   );
 }
 
-
 function Badge({
   texto,
 }: {
@@ -2302,7 +2165,6 @@ function Badge({
 }) {
   const valor =
     texto.toUpperCase();
-
 
   if (
     valor === "FALTANTE"
@@ -2316,7 +2178,6 @@ function Badge({
     );
   }
 
-
   if (
     valor === "SOBRANTE"
   ) {
@@ -2329,7 +2190,6 @@ function Badge({
     );
   }
 
-
   return (
 
     <span className="badge badge-ok">
@@ -2340,7 +2200,6 @@ function Badge({
 
   );
 }
-
 
 function BadgeEstado({
   estado,
@@ -2381,7 +2240,6 @@ function SinDatos() {
 
   );
 }
-
 
 function KpiPDF({
   titulo,
@@ -2426,7 +2284,6 @@ function KpiPDF({
         {titulo}
       </div>
 
-
       <div
         style={{
           marginTop:
@@ -2450,7 +2307,6 @@ function KpiPDF({
   );
 }
 
-
 const tablaPDF:
   React.CSSProperties = {
     width: "100%",
@@ -2464,7 +2320,6 @@ const tablaPDF:
     color:
       "#101c2b",
   };
-
 
 function ThPDF({
   children,
@@ -2497,7 +2352,6 @@ function ThPDF({
   );
 }
 
-
 function TdPDF({
   children,
 }: {
@@ -2523,7 +2377,6 @@ function TdPDF({
   );
 }
 
-
 function TrPDF({
   nombre,
   valor,
@@ -2547,7 +2400,6 @@ function TrPDF({
 
   );
 }
-
 
 function GraficoConsumoPDF({
   datos,
@@ -2586,7 +2438,6 @@ function GraficoConsumoPDF({
     );
   }
 
-
   const maximo =
     Math.max(
       ...datos.map(
@@ -2597,7 +2448,6 @@ function GraficoConsumoPDF({
       ),
       1
     );
-
 
   return (
 
@@ -2631,14 +2481,12 @@ function GraficoConsumoPDF({
               item.cantidad_total
             ) || 0;
 
-
           const porcentaje =
             (
               cantidad /
               maximo
             ) *
             100;
-
 
           return (
 
@@ -2692,7 +2540,6 @@ function GraficoConsumoPDF({
                   }
                 </span>
 
-
                 <span
                   style={{
                     fontSize:
@@ -2715,7 +2562,6 @@ function GraficoConsumoPDF({
                 </span>
 
               </div>
-
 
               <div
                 style={{

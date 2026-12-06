@@ -45,9 +45,7 @@ import {
 } from "@/lib/graficos";
 import { useAlMontar } from "@/lib/al-montar";
 
-/* ------------------------------------------------------------------ */
 /* Tipos de las respuestas de la API                                    */
-/* ------------------------------------------------------------------ */
 
 type Resumen = {
   metros_avance: number;
@@ -105,13 +103,10 @@ type Filtros = {
   turnos: { turno: string }[];
 };
 
-
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const ANIOS = ["2026", "2025", "2024", "2023", "2022"];
 
-/* ------------------------------------------------------------------ */
 /* Formato                                                              */
-/* ------------------------------------------------------------------ */
 
 function numero(valor: number | null | undefined, decimales = 0) {
   if (valor === null || valor === undefined || Number.isNaN(Number(valor))) return "—";
@@ -126,8 +121,6 @@ function dinero(valor: number | null | undefined) {
 function compacto(valor: number) {
   return new Intl.NumberFormat("es-CL", { notation: "compact", maximumFractionDigits: 1 }).format(valor);
 }
-
-/* ------------------------------------------------------------------ */
 
 export default function PanelEjecutivo() {
   const sesion = useSesion();
@@ -594,9 +587,7 @@ export default function PanelEjecutivo() {
   );
 }
 
-/* ------------------------------------------------------------------ */
 /* Componentes                                                          */
-/* ------------------------------------------------------------------ */
 
 function Selector({
   etiqueta,

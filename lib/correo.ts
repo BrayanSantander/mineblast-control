@@ -36,9 +36,7 @@ export function esCorreoValido(valor: string): boolean {
   return /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[a-z]{2,}$/i.test(valor);
 }
 
-/* ------------------------------------------------------------------ */
 /* Lectura de respuestas SMTP (pueden venir en varias líneas)           */
-/* ------------------------------------------------------------------ */
 
 type Respuesta = { codigo: number; texto: string };
 
@@ -110,9 +108,7 @@ class Canal {
   }
 }
 
-/* ------------------------------------------------------------------ */
 /* Construcción del mensaje MIME                                        */
-/* ------------------------------------------------------------------ */
 
 const base64Lineas = (texto: string) =>
   Buffer.from(texto, "utf8")
@@ -157,9 +153,7 @@ function construirMensaje(remitente: { nombre: string; correo: string }, c: Corr
   ].join("\r\n");
 }
 
-/* ------------------------------------------------------------------ */
 /* Envío                                                                */
-/* ------------------------------------------------------------------ */
 
 function abrir(host: string, puerto: number, conTls: boolean): Promise<net.Socket> {
   return new Promise((resolver, rechazar) => {
@@ -243,9 +237,7 @@ export async function enviarCorreo(c: Correo): Promise<ResultadoEnvio> {
   }
 }
 
-/* ------------------------------------------------------------------ */
 /* Plantillas                                                           */
-/* ------------------------------------------------------------------ */
 
 export const escapar = (t: string) =>
   t.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);

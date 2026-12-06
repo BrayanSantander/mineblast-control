@@ -25,7 +25,6 @@ const CLAVE_USUARIO_RECORDADO = "mineblast.usuario";
 const MOSTRAR_CUENTAS_DEMO =
   process.env.NEXT_PUBLIC_MINEBLAST_CUENTAS_DEMO === "1" && process.env.NODE_ENV !== "production";
 
-
 /* Solo se acepta un destino interno, para no redirigir fuera del sistema. */
 function destinoSeguro(valor: string | null) {
   if (!valor || !valor.startsWith("/") || valor.startsWith("//") || valor.startsWith("/login")) {

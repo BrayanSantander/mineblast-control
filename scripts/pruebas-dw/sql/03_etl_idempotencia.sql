@@ -1,4 +1,3 @@
--- =====================================================================
 -- MineBlast Control · V03 Idempotencia del proceso ETL (operacional -> DW)
 --
 -- Procedimiento (registrar cada paso con fecha/hora):
@@ -8,7 +7,6 @@
 --   3. Ejecutar V03.1 después de cada repetición.
 -- Criterio de aceptación (RNF04 / K05): filas, claves distintas y sumas de
 -- control idénticas en las 4 tomas. Cualquier diferencia es NO CONFORME.
--- =====================================================================
 
 -- V03.1 Totales de control
 SELECT

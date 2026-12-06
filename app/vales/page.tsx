@@ -22,7 +22,6 @@ type Producto = {
   lote: string;
 };
 
-
 function productoVacio(): Producto {
   return {
     explosivo: "",

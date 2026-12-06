@@ -1,8 +1,6 @@
--- =====================================================================
 -- MineBlast Control · V02 Integridad referencial y grano del modelo dimensional
 -- Resultado esperado en TODAS las consultas: 0 filas o contador = 0.
 -- Un valor distinto de cero es un hallazgo que debe registrarse, no ocultarse.
--- =====================================================================
 
 -- V02.1 Unicidad de claves sustitutas en dimensiones
 SELECT 'dim_fecha' AS dimension, COUNT(*) - COUNT(DISTINCT fecha_key) AS claves_repetidas FROM mineblast.dw.dim_fecha

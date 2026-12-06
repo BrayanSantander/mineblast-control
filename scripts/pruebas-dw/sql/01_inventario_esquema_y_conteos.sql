@@ -1,8 +1,6 @@
--- =====================================================================
 -- MineBlast Control · V01 Inventario del esquema y conteos por capa
 -- Ejecutar en Databricks SQL (catálogo mineblast). Solo lectura.
 -- Guardar la salida completa (CSV o captura) con fecha, hora y usuario.
--- =====================================================================
 
 -- V01.1 Objetos existentes por esquema (operacional, dw, dw_v2, analytics)
 SELECT table_schema, table_name, table_type

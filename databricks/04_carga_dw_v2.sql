@@ -1,4 +1,3 @@
--- =====================================================================
 -- MineBlast Control · Carga del Data Warehouse v2 (mineblast.dw_v2)
 --
 -- Origen:  mineblast.operacional (espejo que escribe la aplicación)
@@ -17,11 +16,8 @@
 --
 -- Precios: staging.precios_factores.codigo_explosivo debe traer el NOMBRE
 -- del explosivo tal como aparece en la aplicación (ej. EMULNOR 3000).
--- =====================================================================
 
--- ---------------------------------------------------------------------
 -- 1. dim_explosivo (SCD tipo 2 en precio y factor)
--- ---------------------------------------------------------------------
 
 -- 1a. Cierra la versión vigente cuando llega un precio o factor distinto con vigencia posterior.
 MERGE INTO mineblast.dw_v2.dim_explosivo AS d
@@ -91,9 +87,7 @@ USING (SELECT UPPER(TRIM(nombre)) AS codigo, MAX(familia) AS familia, MAX(UPPER(
 ON d.codigo = c.codigo AND d.es_actual = TRUE
 WHEN MATCHED AND (d.familia <> c.familia OR d.unidad <> c.unidad) THEN UPDATE SET familia = c.familia, unidad = c.unidad;
 
--- ---------------------------------------------------------------------
 -- 2. dim_lote (con el proveedor del ingreso)
--- ---------------------------------------------------------------------
 INSERT INTO mineblast.dw_v2.dim_lote (codigo_lote, explosivo_codigo, proveedor, fecha_vencimiento)
 SELECT l.codigo_lote, l.explosivo_codigo, MAX(l.proveedor), CAST(NULL AS DATE)
   FROM (
@@ -119,9 +113,7 @@ USING (SELECT UPPER(TRIM(lote)) AS codigo_lote, UPPER(TRIM(explosivo)) AS explos
 ON d.codigo_lote = p.codigo_lote AND d.explosivo_codigo = p.explosivo_codigo
 WHEN MATCHED AND d.proveedor IS NULL THEN UPDATE SET proveedor = p.proveedor;
 
--- ---------------------------------------------------------------------
 -- 3. dim_labor (jerarquía sector → labor, con nivel)
--- ---------------------------------------------------------------------
 INSERT INTO mineblast.dw_v2.dim_labor (labor, nivel, sector)
 SELECT DISTINCT x.labor, x.nivel, x.sector
   FROM (
@@ -136,9 +128,7 @@ SELECT DISTINCT x.labor, x.nivel, x.sector
    AND NOT EXISTS (SELECT 1 FROM mineblast.dw_v2.dim_labor d
                     WHERE d.labor = x.labor AND COALESCE(d.nivel, '') = COALESCE(x.nivel, '') AND d.sector = x.sector);
 
--- ---------------------------------------------------------------------
 -- 4. fact_consumo_explosivos (grano: una línea de vale despachada)
--- ---------------------------------------------------------------------
 MERGE INTO mineblast.dw_v2.fact_consumo_explosivos AS f
 USING (
   SELECT CAST(EXTRACT(YEAR FROM s.fecha_vale) * 10000 + EXTRACT(MONTH FROM s.fecha_vale) * 100 + EXTRACT(DAY FROM s.fecha_vale) AS INT) AS fecha_key,
@@ -189,9 +179,7 @@ VALUES
   (o.fecha_key, o.explosivo_key, o.lote_key, o.labor_key, o.turno_key, o.origen_key, o.numero_vale, o.nro_linea,
    o.cantidad_despachada, o.cantidad_devuelta, o.consumo_neto, o.costo_clp, o.cantidad_equivalente);
 
--- ---------------------------------------------------------------------
 -- 5. fact_conciliacion_inventario (instantánea: último conteo del día por lote)
--- ---------------------------------------------------------------------
 MERGE INTO mineblast.dw_v2.fact_conciliacion_inventario AS f
 USING (
   SELECT CAST(EXTRACT(YEAR FROM c.fecha) * 10000 + EXTRACT(MONTH FROM c.fecha) * 100 + EXTRACT(DAY FROM c.fecha) AS INT) AS fecha_key,
@@ -227,9 +215,7 @@ WHEN NOT MATCHED THEN INSERT
 VALUES
   (o.fecha_key, o.explosivo_key, o.lote_key, o.origen_key, o.stock_sistema, o.stock_fisico, o.diferencia, o.diferencia_absoluta, o.con_ajuste);
 
--- ---------------------------------------------------------------------
 -- 6. fact_disparo y fact_produccion (planillas de Planificación; origen 3)
--- ---------------------------------------------------------------------
 MERGE INTO mineblast.dw_v2.fact_disparo AS f
 USING (
   SELECT CAST(EXTRACT(YEAR FROM a.fecha) * 10000 + EXTRACT(MONTH FROM a.fecha) * 100 + EXTRACT(DAY FROM a.fecha) AS INT) AS fecha_key,
@@ -276,9 +262,7 @@ WHEN MATCHED THEN UPDATE SET toneladas = o.toneladas, viajes = o.viajes
 WHEN NOT MATCHED THEN INSERT (fecha_key, labor_key, turno_key, origen_key, disparo_id, toneladas, viajes)
 VALUES (o.fecha_key, o.labor_key, o.turno_key, o.origen_key, o.disparo_id, o.toneladas, o.viajes);
 
--- ---------------------------------------------------------------------
 -- 7. Comprobaciones (deben dar 0 en las columnas "faltantes"/"duplicados")
--- ---------------------------------------------------------------------
 SELECT 'lineas_despachadas_sin_hecho' AS control, COUNT(*) AS valor
   FROM mineblast.operacional.vale_detalle d
   JOIN mineblast.operacional.vales v ON v.registro_uuid = d.vale_uuid

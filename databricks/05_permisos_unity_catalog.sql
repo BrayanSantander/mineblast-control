@@ -1,9 +1,7 @@
--- =====================================================================
 -- MineBlast Control · Permisos mínimos en Unity Catalog
 -- Ejecutar como administrador del catálogo, DESPUÉS de crear la entidad de
 -- servicio `mineblast-app` (docs/DESPLIEGUE_AWS.md, paso 4). No borra datos.
 -- Si el nombre no es aceptado, use el Application ID de la entidad.
--- =====================================================================
 
 -- La aplicación (servicio ECS) escribe el espejo operacional y ejecuta el
 -- pipeline v1 de los tableros (esquema dw); los tableros leen analytics.
